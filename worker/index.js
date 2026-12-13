@@ -37,7 +37,13 @@ export default {
     if(!(entry||asset)||!['GET','HEAD'].includes(request.method))return new Response(null,{status:404})
     const source=await env.ASSETS.fetch(request)
     const response=new Response(source.body,source)
-    if(asset&&source.ok)response.headers.set('Cache-Control','public,max-age=31536000,immutable')
+    if(source.ok){
+      // Hashed assets never change, so the browser keeps them for a year.
+      // The entry page is revalidated (a cheap 304) to pick up new asset names.
+      response.headers.set('Cache-Control',asset
+        ?'public,max-age=31536000,immutable'
+        :'public,max-age=0,must-revalidate')
+    }
     response.headers.set('X-Content-Type-Options','nosniff')
     response.headers.set('Referrer-Policy','strict-origin-when-cross-origin')
     return response

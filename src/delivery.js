@@ -17,8 +17,71 @@ export function context(path,iv){
   return {name:'AES-GCM',iv,additionalData:new TextEncoder().encode(path)}
 }
 
+// The assembled scene is kept in IndexedDB after the first successful load,
+// so a returning visitor renders it from disk instead of downloading the
+// encrypted blocks again. The content hash in every block path is the key, so
+// a new release never reuses old data.
+const STORE='scene'
+let database
+
+function cache(){
+  if(database!==undefined)return database
+  if(typeof indexedDB==='undefined')return database=null
+  database=new Promise((resolve,reject)=>{
+    const request=indexedDB.open('2.5d',1)
+    request.onupgradeneeded=()=>request.result.createObjectStore(STORE)
+    request.onsuccess=()=>resolve(request.result)
+    request.onerror=()=>reject(request.error)
+  }).catch(()=>null)
+  return database
+}
+
+function cacheKey(parts){
+  const match=parts.length&&/\/scene\/([0-9a-f]{16})-\d+$/.exec(parts[0].url)
+  return match?match[1]+'-'+parts.reduce((sum,p)=>sum+p.length,0):null
+}
+
+async function readCache(key,size){
+  const db=await cache()
+  if(!db)return null
+  try{
+    const blob=await new Promise((resolve,reject)=>{
+      const request=db.transaction(STORE).objectStore(STORE).get(key)
+      request.onsuccess=()=>resolve(request.result)
+      request.onerror=()=>reject(request.error)
+    })
+    if(blob instanceof Blob&&blob.size===size)return await blob.arrayBuffer()
+  }catch{}
+  return null
+}
+
+async function writeCache(key,file){
+  const db=await cache()
+  if(!db)return
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(STORE,'readwrite')
+      tx.objectStore(STORE).clear()
+      tx.objectStore(STORE).put(new Blob([file]),key)
+      tx.oncomplete=resolve
+      tx.onerror=()=>reject(tx.error)
+      tx.onabort=()=>reject(tx.error)
+    })
+    navigator.storage?.persist?.().catch(()=>{})
+  }catch{}
+}
+
 export async function loadPack(parts,progress){
-  const file=new ArrayBuffer(parts.reduce((sum,p)=>sum+p.length,0))
+  const size=parts.reduce((sum,p)=>sum+p.length,0)
+  const key=cacheKey(parts)
+  if(key){
+    const cached=await readCache(key,size)
+    if(cached){
+      progress(.71)
+      return cached
+    }
+  }
+  const file=new ArrayBuffer(size)
   const tab=__EDGE__?await identity():null
   let read=0,next=0
   async function load(){
@@ -40,5 +103,6 @@ export async function loadPack(parts,progress){
     }
   }
   await Promise.all([load(),load(),load()])
+  if(key)await writeCache(key,file)
   return file
 }
