@@ -1,6 +1,7 @@
 import { Vector3, MathUtils } from 'three'
 import { geometry } from './motion/geometry.js'
 import { body } from './motion/body.js'
+import { limits } from './motion/limits.js'
 import { wallRide } from './motion/bank.js'
 import { awning } from './motion/awning.js'
 import { strand } from './motion/strand.js'
@@ -53,7 +54,8 @@ export function createMotor(ctx) {
     boundary:false, ascent:null, hoist:null, holdDist:0, releaseRise:0,
     move:null, moveAge:0, flow:0, releaseQuality:0, releaseAge:Infinity, hang:0, speed:0, swivel:0,
     cornerLeft:null, cornerRight:null, runWall:null}
-  const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast}
+  const motor = {position:p, velocity:v, yaw:Math.PI, runSpeed:0, action, reset, step, cast:geo.cast,
+    limits:limits(geo)}
   const river = waterAt && water(waterAt,feet,p,v,action)
   const canopy = awning(geo,p,v)
   const rope = strand(geo,feet,p,v,action)

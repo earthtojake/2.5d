@@ -35,6 +35,9 @@ export function play(ctx,asset){
     u.dusk.value=phase
     u.night.value=phase+(1-phase)*key
     actor.root.rotation.y=motor.yaw
+    // The solids the drawn figure may not enter, as the motor sees them now.
+    motor.limits.gather(p)
+    actor.limits=motor.limits
     actor.update(t,first?0:beat,motor.runSpeed,first,motor.action)
     if(!first&&Math.abs(p.y)<3.1&&actor.feet.contact)
       ctx.footfall?.(actor.feet,Math.min(1.,.3+motor.runSpeed*.113),t)
