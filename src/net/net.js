@@ -10,7 +10,7 @@ export function createNet({
   now = () => performance.now(),
   onJoin, onLeave, onError
 } = {}) {
-  let room = null, action = null, selfId = null
+  let room = null, action = null, selfId = null, joined = null
   const roster = new Set()          // the other players, by user id
   const states = new Map()          // user id -> peerState history
 
@@ -19,6 +19,7 @@ export function createNet({
   const drop = () => {
     room = action = null
     selfId = null
+    joined = null
     roster.clear()
     states.clear()
   }
@@ -30,6 +31,7 @@ export function createNet({
       if (previous) Promise.resolve(previous.leave()).catch(() => {})
       const here = trystero.joinRoom(config, name)
       room = here
+      joined = name
       action = here.makeAction('state')
 
       action.onMessage((msg, ctx) => {
@@ -91,6 +93,11 @@ export function createNet({
     // The other players in the room; the game counts itself as one more.
     get count() {
       return roster.size
+    },
+
+    // The room this net is in, or null when it is out of one.
+    get where() {
+      return joined
     },
 
     async leave() {
