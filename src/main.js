@@ -105,9 +105,12 @@ function realtime(ctx,game){
         panel.board(race.finished?'results':'menu')
       }
     },
-    // T, a tap on the race's arrow or a click of the right stick turns the
+    // F, a tap on the race's arrow or a click of the right stick turns the
     // view to the sphere the race leads to.
     face(){if(!state.paused)game.lens.face()},
+    // T on the summit, before the clock starts, puts the course away and
+    // begins free roam. It does nothing mid-run or under the menu.
+    skip(){if(!state.paused)race.skip()},
     // R always goes back to the summit. During a run or on its results
     // card that clears the race too, for a clean retry from the start.
     reset(){stats?.reset();game.summit();resume()}

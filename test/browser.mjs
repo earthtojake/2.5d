@@ -477,6 +477,7 @@ async function desktop(page,responses){
   assert.match(await page.locator('.play .cue .keys').textContent(),/Esc\s*Menu/)
   assert.doesNotMatch(await page.locator('.play .cue .keys').textContent(),/Restart|to look|Zip|Middle click/)
   assert.match(await page.locator('.play .cue .keys').textContent(),/F\s*Face checkpoint/)
+  assert.match(await page.locator('.play .cue .keys').textContent(),/T\s*Skip course/)
   // While paused the strip shows again, below the card and clear of it,
   // without Esc: the card's Resume shows that key. A frame this low has no
   // room for it under the card.

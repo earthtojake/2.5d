@@ -65,6 +65,11 @@ export function createRoutes(ctx) {
     clear()
     run.roaming = true
   }
+  // The summit key before the run begins: the course is put away at once and
+  // free roam starts, as a finish leaves it. Mid-run it changes nothing.
+  function skip() {
+    if (run.state === 'ready') roam()
+  }
 
   // On the summit roof: within its edge and not dropped below it. Hopping
   // or turning on the spot stays on it.
@@ -223,7 +228,7 @@ export function createRoutes(ctx) {
   const poll = ()=>news.shift()
 
   reset()
-  return {reset,roam,step,draw,painted,poll,
+  return {reset,roam,skip,step,draw,painted,poll,
     get roaming(){return run.roaming},
     get state(){return run.state},
     get active(){return run.state === 'run' || run.state === 'done'},
