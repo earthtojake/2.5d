@@ -18,6 +18,7 @@ import {graphics} from './graphics.js'
 import {vitals} from './vitals.js'
 import {leaderboard} from './game/routes/board.js'
 import {racePanel} from './game/routes/panel.js'
+import {livePill} from './game/live.js'
 import {suggest,check,tidy,reasons} from './game/routes/names.js'
 import {icon} from './game/input/ink.js'
 import * as trystero from 'trystero'
@@ -83,7 +84,7 @@ function realtime(ctx,game,keeper){
   // A finished run goes on the board from its results card.
   const board=leaderboard()
   let card=0,tabbed=false
-  const ui=controls(canvas,{
+  const actions={
     sound,
     toggleNight(){state.night=!state.night;sync()},
     togglePause(){
@@ -131,11 +132,17 @@ function realtime(ctx,game,keeper){
     multiName(){saveName(nameField?.value)},
     multiRand(){randName()},
     mute(){voice.toggle()}
-  })
+  }
+  const ui=controls(canvas,actions)
   const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device})
   ui.menu.raceKeys=panel.navigate
   board.on(e=>{if(e.type==='status')sync()})
   board.probe()
+  // How many are playing now. A click opens the leaderboard, as Tab does.
+  const playing=livePill({async open(){
+    if(!board.available)await board.retry()
+    if(board.available&&!panel.showing)actions.leaderboard()
+  }})
 
   // Multiplayer: pure peer-to-peer. trystero only introduces the room over
   // public relays; after that the players talk straight to each other.
@@ -380,6 +387,7 @@ function realtime(ctx,game,keeper){
     ctx.peers=session.paint(game)
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
+    playing.show(!state.paused&&!ui.hide)
     frame.render=perf.now()-drawing
     if(n){
       // The governor sees the wall time between drawn frames and how much
