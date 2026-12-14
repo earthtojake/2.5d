@@ -125,3 +125,12 @@
   .ink-controls .outfits .swatch.person {min-height:58px;padding-block:2px}
   .ink-controls .outfits .swatch.person i {width:40px;height:40px;margin-bottom:1px}
 }
+/* A small phone on its side: lower rows, so the whole panel fits. */
+@media (max-height:400px) and (min-width:540px) {
+  .ink-controls .outfits .swatch {min-height:64px}
+  .ink-controls .outfits .swatch.person {min-height:54px}
+  .ink-controls .outfits .swatch.web {min-height:48px}
+  .ink-controls .outfits .swatch i {width:34px;height:34px;margin-bottom:1px}
+  .ink-controls .outfits .swatch.person i {width:36px;height:36px}
+  .ink-controls .outfit-say {min-height:14px;font-size:13px;line-height:1.1}
+}
