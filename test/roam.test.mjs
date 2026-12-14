@@ -64,6 +64,42 @@ test('roam: after a finish and free roam, nothing of the course is left until a 
   assert.deepEqual(c.news().map(n=>n.type),['start','pass'])
 })
 
+test('skip: from the summit before the run, T puts the course away for free roam',()=>{
+  const c=course(),{routes}=c
+  // Arriving on the roof arms the course: the clock waits on the roof.
+  c.at(start.x,start.y,start.z)
+  assert.equal(routes.ready,true)
+  // The skip key, before any checkpoint is taken.
+  routes.skip()
+  assert.deepEqual([routes.roaming,routes.state,routes.active,routes.target],
+    [true,'idle',false,null])
+  // Nothing of the course is left until a restart: checkpoints pass unseen.
+  c.through(rings[0])
+  c.at(start.x,start.y,start.z)
+  c.at(start.x+start.r+4,start.y-10,start.z)
+  assert.deepEqual([routes.state,routes.mark],['idle',0])
+  assert.deepEqual(c.news(),[])
+  // A restart arms the course as a fresh load does.
+  routes.reset()
+  c.at(start.x,start.y,start.z)
+  assert.equal(routes.ready,true)
+  assert.deepEqual(routes.target.toArray(),rings[0].slice(0,3))
+})
+
+test('skip: mid-run the summit key changes nothing',()=>{
+  const c=course(),{routes}=c
+  c.at(start.x,start.y,start.z)
+  c.at(start.x,start.y,start.z)
+  // Off the roof: the run is on and the first checkpoint is ahead.
+  c.at(start.x+start.r+4,start.y-10,start.z)
+  assert.equal(routes.state,'run')
+  routes.skip()
+  assert.deepEqual([routes.state,routes.mark],['run',0])
+  // The run still finishes by its own checkpoints.
+  c.through(rings[0])
+  assert.equal(routes.mark,1)
+})
+
 test('roam: facing the course turns nothing when there is no course',()=>{
   const c=course()
   finish(c)
