@@ -17,7 +17,7 @@ import {leaderboard} from './game/routes/board.js'
 import {racePanel} from './game/routes/panel.js'
 import {summitLine} from './game/routes/today.js'
 import * as trystero from 'trystero'
-import {LOBBY,roomCode,inviteUrl,roomFrom} from './net/room.js'
+import {roomCode,inviteUrl,roomFrom} from './net/room.js'
 import {createNet} from './net/net.js'
 import {createSession} from './net/session.js'
 import {keeperOf,rigMaker} from './net/rig.js'
@@ -117,7 +117,6 @@ function realtime(ctx,game,keeper){
     // card that clears the race too, for a clean retry from the start.
     reset(){stats?.reset();game.summit();resume()},
     // Multiplayer: one room per invite, a body for each player in it.
-    multiLobby(){enter()},
     multiRoom(){enter(mint())},
     multiCode(){enter(field?.value)},
     multiCopy(){copyInvite()},
@@ -149,8 +148,8 @@ function realtime(ctx,game,keeper){
   if(invited)enter(invited)
   drawMulti()
   function enter(typed){
-    const code=typed==null?LOBBY:roomCode(typed)
-    if(typed!=null&&!code){
+    const code=roomCode(typed)
+    if(!code){
       fault='That code needs letters or numbers'
       drawMulti()
       return
@@ -179,18 +178,15 @@ function realtime(ctx,game,keeper){
   function drawMulti(){
     if(!panelHost)return
     const others=net.count
-    const where=net.where===null?'Not in a room'
-      :net.where===LOBBY?'In the public room'
-      :`In room ${net.where}`
+    const where=net.where===null?'Not in a room':`In room ${net.where}`
     const head=others?`${where} · ${others} other${others>1?'s':''}`:where
-    const link=net.where&&net.where!==LOBBY?inviteUrl(net.where,location.href):null
+    const link=net.where?inviteUrl(net.where,location.href):null
     panelHost.innerHTML=
       '<header><h2>Multiplayer</h2></header>'+
       (fault?`<p class="fault">${fault}</p>`:'')+
       `<p class="status">${head}</p>`+
       (net.where===null?
         '<div class="pair">'+
-          '<button data-do="multiLobby" type="button">Public room</button>'+
           '<button data-do="multiRoom" type="button">Make a room</button>'+
         '</div>'+
         '<div class="pair">'+
