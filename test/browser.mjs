@@ -353,11 +353,19 @@ async function checkShare(){
     assert(requests.includes('/'),'The frame did not load the page')
     assert.deepEqual(requests.filter(p=>p.startsWith('/scene/')||p.endsWith('.js')||p.endsWith('.mp3')),[],
       'Loaded before the tap')
+    // Framed, a link in the corner opens the main page in a new tab, before
+    // the tap and while the game plays.
+    const full=frame.locator('#open-full')
+    const link=()=>full.evaluate(a=>[a.href,a.target,a.rel,a.getAttribute('aria-label')])
+    assert.deepEqual(await link(),[origin+'/','_blank','noopener','Open full game'])
     const script=page.waitForRequest(r=>/^\/assets\/index-[\w-]+\.js$/.test(pathOf(r)))
     await frame.locator('#poster').click()
     await script
     assert.equal(await frame.locator('#poster').count(),0)
     await frame.locator('#dawn-progress').waitFor()
+    await frame.locator('.ink-controls').waitFor({state:'attached',timeout:120000})
+    assert.deepEqual(await link(),[origin+'/','_blank','noopener','Open full game'])
+    assert(await full.isVisible(),'Full-game link hidden in the game')
     log('Link preview tags, share image, icons and the framed poster passed')
   }finally{
     await page.close()
@@ -401,7 +409,7 @@ async function visit(touch){
     assert(progress.length>2&&progress.at(-1)===100&&progress.every((v,i)=>!i||v>=progress[i-1]),
       'Loading progress '+progress)
     assert(await page.evaluate(()=>!window.study&&!window.debug),'Capture API exposed')
-    assert.equal(await page.locator('#poster').count(),0,'Poster shown outside a frame')
+    assert.equal(await page.locator('#poster,#open-full').count(),0,'Poster or full-game link shown outside a frame')
     assert.equal(await page.locator('a[href]:not(.credit a),img,.mark,.logo,.watermark').count(),0)
     // The one link: the author's line in the pause menu and the race card.
     assert.deepEqual(await page.locator('.credit a').evaluateAll(links=>links.map(a=>[a.href,a.target,a.rel,a.textContent])),

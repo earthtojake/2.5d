@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
+import { framed, fullGame } from './src/card.js'
 
 // How links to the game look when shared. Crawlers read only the static
 // HTML and need absolute URLs, so the page head is written for one address:
@@ -101,7 +102,8 @@ async function icons(out){
 // shows it. Outside a frame they start the game at once, as a module script
 // would. Sound stays off until asked for, framed or not. Pointer lock and
 // fullscreen may be refused in a frame; the game then uses drag-to-look and
-// hides its fullscreen option.
+// hides its fullscreen option. Framed, a link in the top-right corner opens
+// the full site in a new tab, on the poster and through the game.
 function bootstrap(html,version){
   const entry=/<script type="module" crossorigin src="([^"]+)"><\/script>\s*/
   const src=html.match(entry)?.[1]
@@ -114,6 +116,20 @@ function bootstrap(html,version){
   box-shadow:0 .2em 1.4em #18152f88}
 #poster span::before{content:"";border-style:solid;border-width:.5em 0 .5em .8em;border-color:transparent ${site.color}}
 #poster:hover span,#poster:focus-visible span{background:#ffe0a8}
+#open-full{position:fixed;z-index:30;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);
+  display:flex;align-items:center;min-width:44px;height:44px;padding:0 6px;color:#ffedcf;text-decoration:none;
+  font:600 14px/1 system-ui,sans-serif;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#open-full>span{display:flex;align-items:center;gap:6px;padding:7px 11px 7px 9px;border-radius:2em;
+  background:#161328c4;box-shadow:0 1px 6px #18152f66}
+#open-full svg{width:16px;height:16px;flex:none;color:#ffbd75}
+#open-full:hover>span,#open-full:focus-visible>span{background:#161328f2}
+@media (max-width:419px){
+  #open-full{width:44px;padding:0;justify-content:center}
+  #open-full>span{padding:7px;gap:0}
+  #open-full .label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+/* On a short card the jump button comes up close: the link keeps clear of it. */
+@media (max-width:419px) and (max-height:260px){#open-full{height:34px}}
 </style>
 </head>`).replace('</body>',`<script>
 {
@@ -123,10 +139,9 @@ function bootstrap(html,version){
     game.src=${JSON.stringify(src)}
     document.head.append(game)
   }
-  let framed=true
-  try{framed=top!==self}catch{}
-  if(!framed)start()
+  if(!(${framed})())start()
   else{
+    document.body.insertAdjacentHTML('afterbegin',${JSON.stringify(fullGame(site.origin))})
     const poster=document.createElement('button')
     poster.type='button'
     poster.id='poster'
