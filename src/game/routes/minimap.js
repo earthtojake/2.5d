@@ -168,6 +168,20 @@ export function minimap(parent,blocks,water) {
       c.stroke()
       c.globalAlpha = 1
     }
+    // The others in the room, each in its own colour, held on the rim
+    // when far: a dot with the same dark ring as a checkpoint.
+    if (run.peers?.length) for (const peer of run.peers) {
+      let x = sx(peer.x,peer.z)-r, y = sy(peer.x,peer.z)-r
+      const d = Math.hypot(x,y), dot = 4
+      if (d > edge-dot*scale) { x *= (edge-dot*scale)/d; y *= (edge-dot*scale)/d }
+      c.beginPath()
+      c.arc(r+x,r+y,dot*scale,0,2*Math.PI)
+      c.fillStyle = peer.color
+      c.fill()
+      c.lineWidth = 1.5*scale
+      c.strokeStyle = ink
+      c.stroke()
+    }
     // You, always pointing up.
     const s = 6*scale
     c.beginPath()

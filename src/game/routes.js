@@ -205,6 +205,8 @@ export function createRoutes(ctx) {
     // One line, once, for a player who has never started a run.
     hinted ??= !!stored(hintKey)
     run.hint = !hinted && run.state === 'ready' && shown < 14
+    // The room's players, as the session painted them this frame.
+    run.peers = ctx.peers ?? null
     panel.draw(camera,run)
   }
 
