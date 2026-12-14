@@ -18,6 +18,7 @@ import {graphics} from './graphics.js'
 import {vitals} from './vitals.js'
 import {leaderboard} from './game/routes/board.js'
 import {racePanel} from './game/routes/panel.js'
+import {suggest} from './game/routes/names.js'
 import * as trystero from 'trystero'
 import {roomCode,inviteUrl,roomFrom} from './net/room.js'
 import {createNet} from './net/net.js'
@@ -140,7 +141,8 @@ function realtime(ctx,game,keeper){
     onLeave:drawMulti,
     onError:e=>{fault=String(e?.message??e).replace(/[<>&]/g,'').slice(0,80);drawMulti()}
   })
-  const session=createSession({net,makeRig:rigMaker(ctx,keeper)})
+  const guest=suggest()
+  const session=createSession({net,makeRig:rigMaker(ctx,keeper),name:()=>board.name||guest})
   // My place goes out on a timer, not on frames: a menu, a slow frame or
   // a backgrounded tab must not mute me to the room. Eight a second, the
   // session's own throttle aside.

@@ -73,7 +73,8 @@ export function createNet({
         yaw: state.yaw,
         v: [state.vx, state.vy, state.vz],
         speed: state.speed,
-        mode: state.mode
+        mode: state.mode,
+        ...(state.name ? {name: state.name} : {})
       }
       try { Promise.resolve(action.send(wire)).catch(() => {}) } catch {}
     },

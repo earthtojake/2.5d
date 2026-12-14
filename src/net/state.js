@@ -13,13 +13,15 @@ export function sanitize(msg) {
   const move = Array.isArray(v) && v.length >= 3 && v.every(Number.isFinite) ? v : [0, 0, 0]
   const rate = Number.isFinite(msg.speed) ? msg.speed : 0
   const clamp = n => Math.max(-room, Math.min(room, n))
+  const label = typeof msg.name === 'string' ? msg.name.replace(/[^\x20-\x7E]/g, '').trim().slice(0, 12) : ''
   return {
     x:clamp(p[0]), y:clamp(p[1]), z:clamp(p[2]), yaw,
     vx:Math.max(-speed, Math.min(speed, move[0])),
     vy:Math.max(-speed, Math.min(speed, move[1])),
     vz:Math.max(-speed, Math.min(speed, move[2])),
     speed:Math.max(0, Math.min(speed, rate)),
-    mode:typeof mode === 'string' && mode.length <= 16 ? mode : 'air'
+    mode:typeof mode === 'string' && mode.length <= 16 ? mode : 'air',
+    ...(label ? {name: label} : {})
   }
 }
 
@@ -55,7 +57,8 @@ export function peerState({delay = 120} = {}) {
         x:mix(a.x, b.x), y:mix(a.y, b.y), z:mix(a.z, b.z),
         yaw:((a.yaw + (turn - a.yaw) * f) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI),
         vx:mix(a.vx, b.vx), vy:mix(a.vy, b.vy), vz:mix(a.vz, b.vz),
-        speed:mix(a.speed, b.speed), mode:a.mode
+        speed:mix(a.speed, b.speed), mode:a.mode,
+        ...(a.name ? {name: a.name} : {})
       }
     }
   }

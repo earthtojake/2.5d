@@ -1,6 +1,51 @@
-import {Vector3} from 'three'
+import {Vector3, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace} from 'three'
 import {clone as skeletonClone} from 'three/addons/utils/SkeletonUtils.js'
 import {makePlayer} from '../player/index.js'
+
+// A Minecraft-style faded plate above a peer's head, redrawn only when
+// the name changes so steady frames allocate nothing.
+function nameTag() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 64
+  const c = canvas.getContext('2d')
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  const material = new SpriteMaterial({map: texture, transparent: true, depthWrite: false})
+  const sprite = new Sprite(material)
+  sprite.position.set(0, 2.15, 0)
+  sprite.visible = false
+  let shown = ''
+  return {
+    sprite,
+    set(text) {
+      const label = text ? String(text).slice(0, 12) : ''
+      if (label === shown) return
+      shown = label
+      if (!label) { sprite.visible = false; return }
+      c.clearRect(0, 0, canvas.width, canvas.height)
+      c.font = '700 30px Barlow, system-ui, sans-serif'
+      const pad = 18
+      const w = Math.min(canvas.width - 8, Math.ceil(c.measureText(label).width) + pad * 2)
+      const h = 44
+      const x = (canvas.width - w) / 2
+      const y = (canvas.height - h) / 2
+      c.fillStyle = 'rgba(16, 12, 36, 0.52)'
+      c.fillRect(x, y, w, h)
+      c.fillStyle = '#fff8e6'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText(label, canvas.width / 2, canvas.height / 2 + 1)
+      texture.needsUpdate = true
+      sprite.scale.set(1.44, 0.36, 1)
+      sprite.visible = true
+    },
+    dispose() {
+      texture.dispose()
+      material.dispose()
+    }
+  }
+}
 
 // A pristine copy of the player's scene, taken before the game consumes
 // the original. Bones and nodes are copied; geometry and materials are
@@ -34,6 +79,8 @@ export function rigMaker(ctx, keeper) {
   })
   return () => {
     const actor = makePlayer({scene: skeletonClone(keeper)}, ctx.u)
+    const tag = nameTag()
+    actor.root.add(tag.sprite)
     ctx.scene.add(actor.root)
     const action = pose()
     let was = null, first = true
@@ -41,6 +88,7 @@ export function rigMaker(ctx, keeper) {
       step(peer, game) {
         actor.root.position.set(peer.x, peer.y, peer.z)
         actor.root.rotation.y = peer.yaw
+        tag.set(peer.name)
         action.mode = peer.mode
         action.speed = peer.speed
         action.velocity.set(peer.vx, peer.vy, peer.vz)
@@ -52,6 +100,7 @@ export function rigMaker(ctx, keeper) {
         first = false
       },
       dispose() {
+        tag.dispose()
         ctx.scene.remove(actor.root)
         actor.root.traverse(o => {
           if (o.geometry && !held.has(o.geometry)) o.geometry.dispose()

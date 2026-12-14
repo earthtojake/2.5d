@@ -2,7 +2,7 @@
 // dozen times a second, and everyone else's place comes back as a body
 // in the city and a dot on the map. The net and the rig factory are
 // injected so the loop can be tested without a network or the renderer.
-export function createSession({net, makeRig, now = () => performance.now(), interval = 80}) {
+export function createSession({net, makeRig, name, now = () => performance.now(), interval = 80}) {
   const rigs = new Map()            // peer id -> its body in the scene
   let lastSend = -Infinity
 
@@ -16,13 +16,15 @@ export function createSession({net, makeRig, now = () => performance.now(), inte
       lastSend = at
       const {motor} = game
       const {mode} = motor.action
+      const label = typeof name === 'function' ? name() : name
       net.send({
         x: motor.position.x, y: motor.position.y, z: motor.position.z,
         yaw: motor.yaw,
         vx: motor.velocity.x, vy: motor.velocity.y, vz: motor.velocity.z,
         speed: mode === 'ground' || mode === 'land' || mode === 'swim'
           ? motor.runSpeed : motor.velocity.length(),
-        mode
+        mode,
+        ...(label ? {name: label} : {})
       })
       return true
     },
