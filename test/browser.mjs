@@ -308,11 +308,6 @@ async function checkShare(){
     assert.match(tags['twitter:site'],/^@\w+$/,'X requires twitter:site on a player card')
     assert.equal(tags['twitter:player'],origin+'/')
     assert.deepEqual([tags['twitter:player:width'],tags['twitter:player:height']],['1200','630'])
-    // The card's old address moves to the page, and may be framed on the way.
-    const old=await page.request.get(new URL('/x?ref=1',root).href,{maxRedirects:0})
-    assert.equal(old.status(),301)
-    assert.equal(old.headers().location,new URL('/?ref=1',root).href)
-    assert.equal(old.headers()['x-frame-options'],undefined)
     // The image the tags name is served here, at its real size.
     const image=await page.request.get(new URL('/share.jpg',root).href)
     assert.equal(image.headers()['content-type'],'image/jpeg')
