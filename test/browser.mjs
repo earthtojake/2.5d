@@ -472,7 +472,7 @@ async function desktop(page,responses){
   assert.equal(await page.evaluate(()=>localStorage.getItem('swing-sound')),null)
   assert.equal(await page.locator('dialog [data-do="toggleTwos"],dialog [data-do="toggleStats"],dialog .sharing').count(),0)
   // The menu lists no controls: the strip at the start shows them, and
-  // points here as the menu. The Multiplayer entry stands with them.
+  // points here as the menu. Multiplayer sits in its own card on the left.
   assert.equal(await page.locator('dialog dl,dialog .more').count(),0)
   assert.match(await page.locator('.play .cue .keys').textContent(),/Esc\s*Menu/)
   assert.doesNotMatch(await page.locator('.play .cue .keys').textContent(),/Restart|to look|Zip|Middle click/)
@@ -486,12 +486,18 @@ async function desktop(page,responses){
   await page.setViewportSize({width:1280,height:720})
   assert(await held.isVisible(),'No strip while paused')
   assert(await page.locator('dialog .cue .keys .menu-key').isHidden(),'Esc Menu on the strip while paused')
-  const [card,strip]=[await page.locator('dialog > article').first().boundingBox(),await page.locator('dialog .cue').boundingBox()]
+  const [card,multi,strip]=[
+    await page.locator('dialog > article').first().boundingBox(),
+    await page.locator('dialog > article.multi').boundingBox(),
+    await page.locator('dialog .cue').boundingBox()
+  ]
   assert(strip.y>=card.y+card.height,'The strip covers the card')
+  assert(multi.x+multi.width<card.x,'The multiplayer card is not on the left of the pause card')
   await page.setViewportSize(low)
-  // The Multiplayer panel the game offers: a third action, with its name.
-  assert.equal(await page.locator('dialog .actions .entry span').textContent(),'Multiplayer')
-  assert(await page.locator('dialog .actions .entry').isVisible())
+  // The pause card keeps its original two actions; Multiplayer is its own card.
+  assert(await page.locator('dialog .actions .entry').isHidden())
+  assert.equal(await page.locator('dialog article.multi h2').textContent(),'Multiplayer')
+  assert(await page.locator('dialog article.multi').isVisible())
   // A touch screen's own switches are not offered to the keyboard.
   for(const name of ['toggleAssist','toggleHaptics'])assert(await option(page,name).isHidden(),name+' shown for the keyboard')
   // Sunset has no key: the menu's switch turns it.

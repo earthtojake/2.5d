@@ -41,6 +41,7 @@ function markup(options) {
       </article>
       <article class="race" tabindex="-1" hidden></article>
       <article class="panel" tabindex="-1" hidden></article>
+      <article class="multi" hidden></article>
     </dialog>`
 }
 
@@ -95,7 +96,7 @@ export function overlay(on, state, invoke, canPulse=false) {
   }
   const showFull = paint
   const actions = get('.actions'), leaders = get('.actions [data-do="board"]')
-  const pauseCard = get('article'), raceCard = get('article.race')
+  const pauseCard = get('article'), raceCard = get('article.race'), multiCard = get('article.multi')
   // A panel the game offers from the menu, such as the character: offer({
   // label, swatch(), open(panel, back)}) puts its button beside Restart and
   // the Leaderboard, with a round swatch of the colour swatch() gives; a tap
@@ -147,13 +148,17 @@ export function overlay(on, state, invoke, canPulse=false) {
     settings.style.setProperty('--n',shown)
   }
   arrange()
-  // The dialog shows the pause card, the race's results and leaderboard,
-  // or the offered panel. Back on the card, the focus goes to `to`.
+  // The dialog shows the pause card (with the separate multiplayer card
+  // beside it when populated), the race's results and leaderboard, or an
+  // offered panel. Back on the card, the focus goes to `to`.
   function view(name, to=leaders) {
+    const showMulti = name === 'menu' && multiCard.hasChildNodes()
     menu.classList.toggle('card', name === 'menu')
+    menu.classList.toggle('split', showMulti)
     raceCard.hidden = name !== 'race'
     panel.hidden = name !== 'panel'
     pauseCard.hidden = name !== 'menu'
+    multiCard.hidden = !showMulti
     if (name === 'menu' && menu.open) to.focus()
   }
   on(document,'fullscreenchange',showFull)
@@ -203,6 +208,7 @@ export function overlay(on, state, invoke, canPulse=false) {
       if (state.paused) {
         arrange()
         swatch()
+        view('menu', leaders.hidden ? pauseCard.querySelector('[data-do="resume"]') : leaders)
         menu.showModal()
       }
       else {
@@ -301,6 +307,6 @@ export function overlay(on, state, invoke, canPulse=false) {
   }
   update()
   return {pad, update, fullscreen, activity, stick, aim, press, navigate, unplug, dispose, view, offer, back,
-    raceCard, set raceKeys(fn){raceKeys=fn}, set rumbles(fn){rumbles=fn; arrange()},
+    raceCard, multiCard, set raceKeys(fn){raceKeys=fn}, set rumbles(fn){rumbles=fn; arrange()},
     get device(){return mode==='controller'?'gamepad':mode==='touch'?'touch':'keyboard'}}
 }

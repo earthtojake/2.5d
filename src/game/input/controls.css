@@ -311,20 +311,22 @@ body:has(>#open-full) .ink-controls .play .pause {top:calc(var(--top) + 50px)}
 .ink-controls .actions[data-n="3"] {gap:8px}
 .ink-controls .actions[data-n="3"] button {flex-direction:column;justify-content:center;height:58px;gap:3px;font-size:14px;padding-inline:4px}
 .ink-controls .actions[data-n="3"] kbd {position:absolute;top:3px;right:3px;margin:0;font-size:11px;padding:1px 3px;min-width:0}
-/* The offered panel (overlay.js): the game's own words over rows of
-   buttons in the ink outline the menu's actions wear. */
-.ink-controls article.panel {
+/* The offered panel (overlay.js) and the separate multiplayer card on the
+   left: the game's own words over rows of buttons in the ink outline the
+   menu's actions wear. */
+.ink-controls article:is(.panel,.multi) {
   display:flex;
   flex-direction:column;
   gap:12px;
   outline:none;
 }
-.ink-controls .panel h2 {font-size:34px}
-.ink-controls .panel :is(.status,.fault) {margin:0;font:500 15px/1.35 Barlow,sans-serif}
-.ink-controls .panel .status {color:#73444b}
-.ink-controls .panel .fault {color:#b3262d}
-.ink-controls .panel .pair {display:flex;gap:8px}
-.ink-controls .panel .pair :is(button,input) {
+.ink-controls .panel h2,
+.ink-controls .multi h2 {font-size:34px}
+.ink-controls :is(.panel,.multi) :is(.status,.fault) {margin:0;font:500 15px/1.35 Barlow,sans-serif}
+.ink-controls :is(.panel,.multi) .status {color:#73444b}
+.ink-controls :is(.panel,.multi) .fault {color:#b3262d}
+.ink-controls :is(.panel,.multi) .pair {display:flex;gap:8px}
+.ink-controls :is(.panel,.multi) .pair :is(button,input) {
   flex:1 1 0;
   min-width:0;
   min-height:44px;
@@ -334,9 +336,42 @@ body:has(>#open-full) .ink-controls .play .pause {top:calc(var(--top) + 50px)}
   border:2px solid var(--ink);
   font-size:16px;
 }
-.ink-controls .panel .pair button:is(:hover,:active) {background:#ffe4bd}
-.ink-controls .panel input:not([readonly]) {text-transform:uppercase}
-.ink-controls .panel input[readonly] {background:#f1e6d2;color:#73444b}
+.ink-controls :is(.panel,.multi) .pair button:is(:hover,:active) {background:#ffe4bd}
+.ink-controls :is(.panel,.multi) input {
+  user-select:text;
+  -webkit-user-select:text;
+  pointer-events:auto;
+  border-radius:0;
+  outline:none;
+}
+.ink-controls :is(.panel,.multi) input:focus {box-shadow:3px 3px var(--pop)}
+.ink-controls :is(.panel,.multi) input:not([readonly]) {text-transform:uppercase}
+.ink-controls :is(.panel,.multi) input[readonly] {background:#f1e6d2;color:#73444b}
+.ink-controls .multi header {margin-bottom:0}
+.ink-controls .multi .pair .join-btn {
+  flex:0 0 auto;
+  padding:0 16px;
+  color:var(--sheet);
+  background:var(--ink);
+  border-color:var(--ink);
+  font:italic 800 20px/1 'Barlow Condensed',sans-serif;
+  text-transform:uppercase;
+}
+.ink-controls .multi .pair .join-btn:is(:hover,:active) {background:#473150}
+/* Split pause layout: multiplayer card on the left, pause card on the right. */
+.ink-controls dialog.split[open] {
+  width:auto;
+  max-width:none;
+  max-height:none;
+  margin:0;
+  padding:16px clamp(10px,5vw,96px);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:24px;
+}
+.ink-controls dialog.split > article {width:364px;flex:0 0 auto}
+.ink-controls dialog.split > article.multi {order:-1;transform:rotate(.55deg)}
 /* The settings: round switches with a short name and the state under it,
    in one row, or two when there are too many for one (overlay.js counts
    those on show into --n). A switch that is on is lit; one that is off is
@@ -458,6 +493,20 @@ body:has(>#open-full) .ink-controls .play .pause {top:calc(var(--top) + 50px)}
   text-transform:uppercase;
 }
 .ink-controls .signup .done[hidden] {display:none}
+@media (max-width:859px) {
+  .ink-controls dialog.split[open] {
+    width:100%;
+    max-width:100%;
+    max-height:calc(100% - var(--top) - var(--bottom) - 16px);
+    margin:auto;
+    padding:9px;
+    flex-direction:column;
+    justify-content:flex-start;
+    gap:16px;
+  }
+  .ink-controls dialog.split > article {width:min(364px,calc(100% - 18px))}
+  .ink-controls dialog.split > article.multi {order:1}
+}
 @media (max-width:720px) {
   .ink-controls dialog {margin:auto}
 }
@@ -492,6 +541,18 @@ body:has(>#open-full) .ink-controls .play .pause {top:calc(var(--top) + 50px)}
    heading and Get Updates in one band, so the whole card fits a phone. */
 @media (max-height:575px) and (min-width:540px) {
   .ink-controls dialog {width:600px;margin:auto}
+  .ink-controls dialog.split[open] {
+    width:100%;
+    max-width:100%;
+    max-height:calc(100% - var(--top) - var(--bottom) - 16px);
+    margin:auto;
+    padding:9px;
+    flex-direction:column;
+    justify-content:flex-start;
+    gap:12px;
+  }
+  .ink-controls dialog.split > article {width:min(600px,calc(100% - 18px))}
+  .ink-controls dialog.split > article.multi {order:1}
   .ink-controls article {padding:10px 18px 9px}
   .ink-controls header {margin-bottom:2px;padding-bottom:7px}
   .ink-controls h2 {font-size:31px}

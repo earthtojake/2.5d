@@ -121,8 +121,7 @@ function realtime(ctx,game,keeper){
     multiRoom(){enter(mint())},
     multiCode(){enter(field?.value)},
     multiCopy(){copyInvite()},
-    multiLeave(){leaveRoom()},
-    multiBack(){ui.menu.back()}
+    multiLeave(){leaveRoom()}
   })
   const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device})
   ui.menu.raceKeys=panel.navigate
@@ -143,15 +142,12 @@ function realtime(ctx,game,keeper){
   // a backgrounded tab must not mute me to the room. Eight a second, the
   // session's own throttle aside.
   setInterval(()=>session.send(game),80)
-  let field=null,invite=null,fault=null,panelHost=null
+  let field=null,invite=null,fault=null
+  const panelHost=ui.menu.multiCard
   // A shared link lands in its room at once.
   const invited=roomFrom(location.href)
   if(invited)enter(invited)
-  ui.menu.offer({
-    label:'Multiplayer',
-    swatch:()=>'#47d8c7',
-    open(host){panelHost=host;drawMulti()}
-  })
+  drawMulti()
   function enter(typed){
     const code=typed==null?LOBBY:roomCode(typed)
     if(typed!=null&&!code){
@@ -179,9 +175,9 @@ function realtime(ctx,game,keeper){
     invite.select()
     navigator.clipboard?.writeText(invite.value).catch(()=>{})
   }
-  // The panel's own words: where I am in the room, and what I can do.
+  // The multiplayer card's own words: where I am in the room, and what I can do.
   function drawMulti(){
-    if(!panelHost||panelHost.hidden)return
+    if(!panelHost)return
     const others=net.count
     const where=net.where===null?'Not in a room'
       :net.where===LOBBY?'In the public room'
@@ -189,23 +185,23 @@ function realtime(ctx,game,keeper){
     const head=others?`${where} · ${others} other${others>1?'s':''}`:where
     const link=net.where&&net.where!==LOBBY?inviteUrl(net.where,location.href):null
     panelHost.innerHTML=
-      '<h2>Multiplayer</h2>'+
+      '<header><h2>Multiplayer</h2></header>'+
       (fault?`<p class="fault">${fault}</p>`:'')+
       `<p class="status">${head}</p>`+
       (net.where===null?
         '<div class="pair">'+
-          '<button data-do="multiLobby" type="button">Join the public room</button>'+
+          '<button data-do="multiLobby" type="button">Public room</button>'+
           '<button data-do="multiRoom" type="button">Make a room</button>'+
         '</div>'+
         '<div class="pair">'+
-          '<input aria-label="Room code" placeholder="ROOM CODE" maxlength="12" autocomplete="off" spellcheck="false">'+
-          '<button data-do="multiCode" type="button">Join</button>'+
+          '<input aria-label="Room code" placeholder="Room code" maxlength="12" autocomplete="off" spellcheck="false">'+
+          '<button class="join-btn" data-do="multiCode" type="button">Join</button>'+
         '</div>'
         :
         (link?`<div class="pair"><input readonly aria-label="Invite link" value="${link.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"><button data-do="multiCopy" type="button">Copy</button></div>`:'')+
-        '<div class="pair"><button data-do="multiLeave" type="button">Leave</button></div>')+
-      '<div class="pair"><button data-do="multiBack" type="button">Back</button></div>'
+        '<div class="pair"><button data-do="multiLeave" type="button">Leave</button></div>')
     field=panelHost.querySelector('input:not([readonly])')
+    if(field)field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enter(field.value)}}
     invite=panelHost.querySelector('input[readonly]')
   }
 
