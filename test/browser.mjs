@@ -483,7 +483,8 @@ async function desktop(page,responses){
   await pressed(page,'toggleNight',true)
   if(await page.evaluate(()=>document.fullscreenEnabled)){
     for(const on of [true,false]){
-      await press('f')
+      // Fullscreen has no key of its own: the menu's button turns it on and off.
+      await option(page,'fullscreen').click()
       await page.waitForFunction(on=>!!document.fullscreenElement===on,on)
       // The browser can expose fullscreenElement a frame before dispatching
       // fullscreenchange to the menu.

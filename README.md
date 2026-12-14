@@ -24,7 +24,7 @@ Speed builds over a chain of well-timed releases: let go early on the upswing to
 | Slow walk / sprint | Hold C / Shift | Push farther to run | Tilt gently / hold LT |
 | Look | Click to capture the mouse, right drag or arrow keys | Drag on the right | Right stick |
 | Zoom | Wheel | Pinch above the sticks | LB / RB |
-| Face the next sphere in a race | T | Tap the arrow that points to it | Click the right stick |
+| Face the next sphere in a race | F (T works too) | Tap the arrow that points to it | Click the right stick |
 | Jump | Space | Jump | A |
 | Swing | Hold E | Hold Swing and drag to aim | Hold RT |
 | Dive | Hold Q or Ctrl | Hold Dive | Hold B |
@@ -41,7 +41,6 @@ Keyboard shortcuts:
 | N | Sunset / dusk |
 | M | Mute everything, or turn sound and music back on |
 | Tab | Leaderboard (Tab again to close; Shift+Tab moves between buttons) |
-| F | Fullscreen |
 | H | Hide or show the overlay |
 
 Sound and music are on from your first key or tap, and have separate switches in the pause menu that the browser remembers. In the pause menu, use the D-pad to move, A to select and B to resume. On a gamepad, View restarts on the summit, as R does.
