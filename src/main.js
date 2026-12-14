@@ -16,6 +16,11 @@ import {vitals} from './vitals.js'
 import {leaderboard} from './game/routes/board.js'
 import {racePanel} from './game/routes/panel.js'
 import {summitLine} from './game/routes/today.js'
+import * as trystero from 'trystero'
+import {LOBBY,roomCode,inviteUrl,roomFrom} from './net/room.js'
+import {createNet} from './net/net.js'
+import {createSession} from './net/session.js'
+import {keeperOf,rigMaker} from './net/rig.js'
 
 const canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -60,7 +65,7 @@ canvas.addEventListener('webglcontextlost',e=>{
 canvas.addEventListener('webglcontextrestored',()=>{if(!gfx.recovering)location.reload()})
 screen.querySelector('button').onclick=()=>location.reload()
 
-function realtime(ctx,game){
+function realtime(ctx,game,keeper){
   const sound=createSound()
   const assist=cameraAssist(),pulse=haptics()
   // Sound and music are on by default. Browsers let them start on the first key or tap.
@@ -110,12 +115,95 @@ function realtime(ctx,game){
     face(){if(!state.paused)game.lens.face()},
     // R always goes back to the summit. During a run or on its results
     // card that clears the race too, for a clean retry from the start.
-    reset(){stats?.reset();game.summit();resume()}
+    reset(){stats?.reset();game.summit();resume()},
+    // Multiplayer: one room per invite, a body for each player in it.
+    multiLobby(){enter()},
+    multiRoom(){enter(mint())},
+    multiCode(){enter(field?.value)},
+    multiCopy(){copyInvite()},
+    multiLeave(){leaveRoom()},
+    multiBack(){ui.menu.back()}
   })
   const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device})
   ui.menu.raceKeys=panel.navigate
   board.on(e=>{if(e.type==='status')sync()})
   board.probe()
+
+  // Multiplayer: pure peer-to-peer. trystero only introduces the room over
+  // public relays; after that the players talk straight to each other.
+  const net=createNet({
+    trystero,
+    config:{appId:'earthtojake-swing',identity:()=>trystero.createUserIdentity()},
+    onJoin:drawMulti,
+    onLeave:drawMulti,
+    onError:e=>{fault=String(e?.message??e).replace(/[<>&]/g,'').slice(0,80);drawMulti()}
+  })
+  const session=createSession({net,makeRig:rigMaker(ctx,keeper)})
+  let field=null,invite=null,fault=null,panelHost=null
+  // A shared link lands in its room at once.
+  const invited=roomFrom(location.href)
+  if(invited)enter(invited)
+  ui.menu.offer({
+    label:'Multiplayer',
+    swatch:()=>'#47d8c7',
+    open(host){panelHost=host;drawMulti()}
+  })
+  function enter(typed){
+    const code=typed==null?LOBBY:roomCode(typed)
+    if(typed!=null&&!code){
+      fault='That code needs letters or numbers'
+      drawMulti()
+      return
+    }
+    fault=null
+    net.join(code)
+    drawMulti()
+  }
+  function leaveRoom(){
+    fault=null
+    net.leave()
+    drawMulti()
+  }
+  // Six characters from the unconfusable part of the alphabet.
+  function mint(){
+    const letters='ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+    const bytes=crypto.getRandomValues(new Uint8Array(6))
+    return Array.from(bytes,b=>letters[b%letters.length]).join('')
+  }
+  function copyInvite(){
+    if(!invite)return
+    invite.select()
+    navigator.clipboard?.writeText(invite.value).catch(()=>{})
+  }
+  // The panel's own words: where I am in the room, and what I can do.
+  function drawMulti(){
+    if(!panelHost||panelHost.hidden)return
+    const others=net.count
+    const where=net.where===null?'Not in a room'
+      :net.where===LOBBY?'In the public room'
+      :`In room ${net.where}`
+    const head=others?`${where} · ${others} other${others>1?'s':''}`:where
+    const link=net.where&&net.where!==LOBBY?inviteUrl(net.where,location.href):null
+    panelHost.innerHTML=
+      '<h2>Multiplayer</h2>'+
+      (fault?`<p class="fault">${fault}</p>`:'')+
+      `<p class="status">${head}</p>`+
+      (net.where===null?
+        '<div class="pair">'+
+          '<button data-do="multiLobby" type="button">Join the public room</button>'+
+          '<button data-do="multiRoom" type="button">Make a room</button>'+
+        '</div>'+
+        '<div class="pair">'+
+          '<input aria-label="Room code" placeholder="ROOM CODE" maxlength="12" autocomplete="off" spellcheck="false">'+
+          '<button data-do="multiCode" type="button">Join</button>'+
+        '</div>'
+        :
+        (link?`<div class="pair"><input readonly aria-label="Invite link" value="${link.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"><button data-do="multiCopy" type="button">Copy</button></div>`:'')+
+        '<div class="pair"><button data-do="multiLeave" type="button">Leave</button></div>')+
+      '<div class="pair"><button data-do="multiBack" type="button">Back</button></div>'
+    field=panelHost.querySelector('input:not([readonly])')
+    invite=panelHost.querySelector('input[readonly]')
+  }
 
   let prev=performance.now(),lastStep=prev,pending=0,refresh=false,resize=false,moved=false
   const pace=gfx.pace(ctx.renderer,()=>{resize=true})
@@ -213,6 +301,11 @@ function realtime(ctx,game){
     if(resize)fit()
     refresh=false
     ui.sync({sound:sound.on,boundary:game.motor.action.boundary})
+    // My place out to the room, and the room's players into the scene.
+    if(!state.paused){
+      session.send(game)
+      ctx.peers=session.paint(game)
+    }
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
     today.show(race.ready&&!state.paused&&!ui.hide)
@@ -270,6 +363,9 @@ async function start(){
   mark=perf.span('city',mark)
   report?.stage('world')
   const {asset}=await loading
+  // A pristine copy of the player before play() cuts up the original:
+  // multiplayer bodies are cut from it, one per player in the room.
+  const keeper=keeperOf(asset)
   progress(.87);await later()
   mark=perf.now()
   const game=play(ctx,asset)
@@ -314,11 +410,11 @@ async function start(){
     window.study=study(ctx,game)
     if(live){
       game.summit()
-      realtime(ctx,game)
+      realtime(ctx,game,keeper)
     }
   }else{
     screen.classList.add('ready')
-    realtime(ctx,game)
+    realtime(ctx,game,keeper)
   }
 }
 

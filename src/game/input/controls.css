@@ -311,6 +311,32 @@ body:has(>#open-full) .ink-controls .play .pause {top:calc(var(--top) + 50px)}
 .ink-controls .actions[data-n="3"] {gap:8px}
 .ink-controls .actions[data-n="3"] button {flex-direction:column;justify-content:center;height:58px;gap:3px;font-size:14px;padding-inline:4px}
 .ink-controls .actions[data-n="3"] kbd {position:absolute;top:3px;right:3px;margin:0;font-size:11px;padding:1px 3px;min-width:0}
+/* The offered panel (overlay.js): the game's own words over rows of
+   buttons in the ink outline the menu's actions wear. */
+.ink-controls article.panel {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  outline:none;
+}
+.ink-controls .panel h2 {font-size:34px}
+.ink-controls .panel :is(.status,.fault) {margin:0;font:500 15px/1.35 Barlow,sans-serif}
+.ink-controls .panel .status {color:#73444b}
+.ink-controls .panel .fault {color:#b3262d}
+.ink-controls .panel .pair {display:flex;gap:8px}
+.ink-controls .panel .pair :is(button,input) {
+  flex:1 1 0;
+  min-width:0;
+  min-height:44px;
+  padding:0 10px;
+  color:var(--ink);
+  background:#fff8e6;
+  border:2px solid var(--ink);
+  font-size:16px;
+}
+.ink-controls .panel .pair button:is(:hover,:active) {background:#ffe4bd}
+.ink-controls .panel input:not([readonly]) {text-transform:uppercase}
+.ink-controls .panel input[readonly] {background:#f1e6d2;color:#73444b}
 /* The settings: round switches with a short name and the state under it,
    in one row, or two when there are too many for one (overlay.js counts
    those on show into --n). A switch that is on is lit; one that is off is

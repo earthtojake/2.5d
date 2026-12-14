@@ -472,7 +472,7 @@ async function desktop(page,responses){
   assert.equal(await page.evaluate(()=>localStorage.getItem('swing-sound')),null)
   assert.equal(await page.locator('dialog [data-do="toggleTwos"],dialog [data-do="toggleStats"],dialog .sharing').count(),0)
   // The menu lists no controls: the strip at the start shows them, and
-  // points here as the menu. No panel is offered, so two actions.
+  // points here as the menu. The Multiplayer entry stands with them.
   assert.equal(await page.locator('dialog dl,dialog .more').count(),0)
   assert.match(await page.locator('.play .cue .keys').textContent(),/Esc\s*Menu/)
   assert.doesNotMatch(await page.locator('.play .cue .keys').textContent(),/Restart|to look|Zip|Middle click/)
@@ -489,7 +489,9 @@ async function desktop(page,responses){
   const [card,strip]=[await page.locator('dialog > article').first().boundingBox(),await page.locator('dialog .cue').boundingBox()]
   assert(strip.y>=card.y+card.height,'The strip covers the card')
   await page.setViewportSize(low)
-  assert(await page.locator('dialog .actions .entry').isHidden())
+  // The Multiplayer panel the game offers: a third action, with its name.
+  assert.equal(await page.locator('dialog .actions .entry span').textContent(),'Multiplayer')
+  assert(await page.locator('dialog .actions .entry').isVisible())
   // A touch screen's own switches are not offered to the keyboard.
   for(const name of ['toggleAssist','toggleHaptics'])assert(await option(page,name).isHidden(),name+' shown for the keyboard')
   // Sunset has no key: the menu's switch turns it.
