@@ -315,7 +315,9 @@ export function hud(blocks,water) {
     if (state==='ready') arrival=passed
     // The map during a race, and in free roam the city alone, with no
     // marks of the course. None on the results.
-    const mapped=state==='ready' || state==='run' || run.roaming
+    // The map stands for a run, for roaming, and whenever the room has
+    // players on it: a dot is no good on a canvas nobody shows.
+    const mapped=state==='ready' || state==='run' || run.roaming || !!run.peers?.length
     map.canvas.hidden=!mapped
     root.classList.toggle('mapped',mapped)
     if (mapped) map.draw(run,camera,t,!run.roaming)

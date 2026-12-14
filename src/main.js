@@ -139,6 +139,10 @@ function realtime(ctx,game,keeper){
     onError:e=>{fault=String(e?.message??e).replace(/[<>&]/g,'').slice(0,80);drawMulti()}
   })
   const session=createSession({net,makeRig:rigMaker(ctx,keeper)})
+  // My place goes out on a timer, not on frames: a menu, a slow frame or
+  // a backgrounded tab must not mute me to the room. Eight a second, the
+  // session's own throttle aside.
+  setInterval(()=>session.send(game),80)
   let field=null,invite=null,fault=null,panelHost=null
   // A shared link lands in its room at once.
   const invited=roomFrom(location.href)
@@ -301,11 +305,9 @@ function realtime(ctx,game,keeper){
     if(resize)fit()
     refresh=false
     ui.sync({sound:sound.on,boundary:game.motor.action.boundary})
-    // My place out to the room, and the room's players into the scene.
-    if(!state.paused){
-      session.send(game)
-      ctx.peers=session.paint(game)
-    }
+    // The room's players into the scene, menu or not: someone waiting in
+    // the panel still sees the room they just joined.
+    ctx.peers=session.paint(game)
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
     today.show(race.ready&&!state.paused&&!ui.hide)
