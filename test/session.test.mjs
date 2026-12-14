@@ -79,7 +79,7 @@ test('session: a new peer gets one rig, placed where it says',()=>{
   assert.equal(made.length, 1)
   assert.equal(made[0].stepped.length, 2)
   // And the dots for the map carry the place and the colour.
-  assert.deepEqual(dots, [{x:1, z:3, color:'#fff'}])
+  assert.deepEqual(dots, [{x:1, y:2, z:3, color:'#fff'}])
 })
 
 test('session: a peer that leaves gives up its rig',()=>{

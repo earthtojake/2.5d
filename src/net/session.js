@@ -41,7 +41,10 @@ export function createSession({net, makeRig, name, now = () => performance.now()
         let rig = rigs.get(peer.id)
         if (!rig) rigs.set(peer.id, rig = makeRig(peer.id))
         rig.step(peer, game)
-        dots.push({x: peer.x, z: peer.z, color: peer.color})
+        dots.push({
+          x: peer.x, y: peer.y, z: peer.z, color: peer.color,
+          ...(peer.name ? {name: peer.name} : {})
+        })
       }
       for (const [id, rig] of rigs) {
         if (seen.has(id)) continue

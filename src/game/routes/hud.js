@@ -154,6 +154,36 @@ body:has(.ink-controls.touch) .ink-route .hint {top:calc(var(--top) + 70px)}
     left:50%;
   }
 }
+.ink-route .peer-pin {
+  --l:44px;--r:44px;--b:42px;--t:32px;
+  position:absolute;
+  left:clamp(calc(var(--left) + var(--l)),var(--x),calc(100% - env(safe-area-inset-right,0px) - var(--r)));
+  top:clamp(calc(var(--top) + var(--t)),var(--y),calc(100% - env(safe-area-inset-bottom,0px) - var(--b)));
+  transform:translate(-50%,-100%);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:2px;
+  filter:drop-shadow(0 1px 2px #160e23cc);
+}
+.ink-route .peer-pin.off {transform:translate(-50%,-50%)}
+.ink-route .peer-pin .tag {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:2px 7px 3px;
+  background:#161328cc;
+  border:1.5px solid var(--c,#47d8c7);
+  color:var(--paper);
+  font:700 13px/1.1 Barlow,sans-serif;
+  white-space:nowrap;
+}
+.ink-route .peer-pin .tag b {
+  font:italic 800 12px/1 'Barlow Condensed',sans-serif;
+  color:var(--light);
+  font-variant-numeric:tabular-nums;
+}
+.ink-route .peer-pin svg {width:18px;height:14px;display:block}
 `
 
 const markup = `<style>${style}</style>
@@ -213,9 +243,65 @@ export function hud(blocks,water) {
   const tip=get('.tip'),arrow=get('.tip .arrow'),range=get('.range')
   const ghost=get('.quill').cloneNode(true)
   tip.insertBefore(ghost,range)
-  const local = new Vector3(), head = new Vector3(), feet = new Vector3()
+  const local = new Vector3(), head = new Vector3(), feet = new Vector3(), peerPt = new Vector3()
   const map = minimap(root,blocks,water)
+  const pins = []
   document.body.append(root)
+
+  function pinAt(i) {
+    let el = pins[i]
+    if (!el) {
+      el = document.createElement('div')
+      el.className = 'peer-pin'
+      el.setAttribute('aria-hidden', 'true')
+      el.innerHTML =
+        '<span class="tag"><span class="who"></span><b class="dist"></b></span>' +
+        '<svg class="chev" viewBox="0 0 18 12"><path stroke="#161328" stroke-width="2" stroke-linejoin="round" d="M2 2L9 10L16 2Z"/></svg>' +
+        '<svg class="dir" viewBox="0 0 18 16"><path stroke="#161328" stroke-width="2" stroke-linejoin="round" d="M2 2L16 8L2 14L6 8Z"/></svg>'
+      root.append(el)
+      pins.push(el)
+    }
+    return el
+  }
+
+  function drawPeers(camera, peers, motor) {
+    const list = peers || []
+    let used = 0
+    const projection = camera.projectionMatrix.elements
+    for (const p of list) {
+      if (!Number.isFinite(p.y)) continue
+      peerPt.set(p.x, p.y + 2.35, p.z)
+      local.copy(peerPt).applyMatrix4(camera.matrixWorldInverse)
+      let x = local.x * projection[0], y = -local.y * projection[5]
+      const inView = local.z < 0 && Math.abs(x) < -.91 * local.z && Math.abs(y) < -.88 * local.z
+      const dist = motor ? motor.position.distanceTo(peerPt) : camera.position.distanceTo(peerPt)
+      // Nearby in-view peers already show their 3D nametag above their head.
+      if (inView && dist < 24) continue
+      const el = pinAt(used++)
+      el.hidden = false
+      const color = p.color || '#47d8c7'
+      el.style.setProperty('--c', color)
+      text(el.querySelector('.who'), p.name || 'Player')
+      text(el.querySelector('.dist'), Math.round(dist) + ' m')
+      if (local.z > 0) {
+        x += Math.sign(x || 1) * local.z
+        y *= .23
+      }
+      const scale = inView ? -local.z : Math.max(.0001, Math.hypot(x / .83, y / .69))
+      const px = .5 + .5 * x / scale
+      const py = .5 + .5 * y / scale
+      el.style.setProperty('--x', px * 100 + '%')
+      el.style.setProperty('--y', py * 100 + '%')
+      el.classList.toggle('off', !inView)
+      const chev = el.querySelector('.chev'), dir = el.querySelector('.dir')
+      chev.style.display = inView ? '' : 'none'
+      dir.style.display = inView ? 'none' : ''
+      chev.firstElementChild.setAttribute('fill', color)
+      dir.firstElementChild.setAttribute('fill', color)
+      if (!inView) dir.style.transform = 'rotate(' + Math.atan2(y, x * camera.aspect) + 'rad)'
+    }
+    for (let i = used; i < pins.length; i++) pins[i].hidden = true
+  }
 
   // On a touch screen keep the pointer and its distance off the controls
   // and the map: slide it up off the stick and buttons, down off the pause
@@ -321,6 +407,7 @@ export function hud(blocks,water) {
     map.canvas.hidden=!mapped
     root.classList.toggle('mapped',mapped)
     if (mapped) map.draw(run,camera,t,!run.roaming)
+    drawPeers(camera,run.peers,run.motor)
     if (!racing) { guide(camera,state==='ready' ? course[mark] : null,run.motor,state==='ready'); return }
     const done=state==='done'
     text(leg,done ? (run.record?'New best':'Finish') : (legs.find(l=>l.end>=mark)||legs.at(-1)).name)
