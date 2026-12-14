@@ -77,6 +77,9 @@ function observe(){
   const observer=new MutationObserver(()=>{
     const dial=document.getElementById('dawn-progress')
     if(dial)q.progress.push(+dial.getAttribute('aria-valuenow'))
+    // The percentage under the bar says the bar's own value.
+    const shown=document.getElementById('dawn-percent')?.textContent
+    if(dial&&shown!==dial.getAttribute('aria-valuenow')+'%')q.percent=shown
     if(document.querySelector('#dawn.ready,#dawn.error'))observer.disconnect()
   })
   observer.observe(document,{subtree:true,attributes:true,attributeFilter:['aria-valuenow','class']})
@@ -437,6 +440,12 @@ async function visit(touch){
     assert(progress.length>2&&progress.at(-1)===100&&progress.every((v,i)=>!i||v>=progress[i-1]),
       'Loading progress '+progress)
     assert(await page.evaluate(()=>!window.study&&!window.debug),'Capture API exposed')
+    // The title in the game's heading type, and the percentage, which
+    // followed the bar to the end.
+    assert.equal(await page.evaluate(()=>qa.percent),undefined,'The percentage parted from the bar')
+    assert.equal(await page.locator('#dawn-percent').textContent(),'100%')
+    assert.equal(await page.locator('#dawn-title').textContent(),'swingverse')
+    assert.equal(await page.locator('#dawn').getAttribute('data-type'),'ready')
     assert.equal(await page.locator('#poster,#open-full').count(),0,'Poster or full-game link shown outside a frame')
     assert.equal(await page.locator('a[href]:not(.credit a),img,.mark,.logo,.watermark').count(),0)
     // The only links: the author's line in the pause menu and the race card,
