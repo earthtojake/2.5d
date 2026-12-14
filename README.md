@@ -26,7 +26,8 @@ On a touch screen the three action buttons sit together under the right thumb: S
 | Slow walk / sprint | Hold C / Shift | Push farther to run | Tilt gently / hold LT |
 | Look | Click to capture the mouse, right drag or arrow keys | Drag on the right | Right stick |
 | Zoom | Wheel | Pinch above the sticks | LB / RB |
-| Face the next checkpoint in a race | F (T works too) | Tap the arrow that points to it | Click the right stick |
+| Face the next checkpoint in a race | F | Tap the arrow that points to it | Click the right stick |
+| Skip the race from the summit into free roam | T | — | — |
 | Jump | Space | Jump | A |
 | Swing | Hold E | Hold Swing and drag to aim | Hold RT |
 | Dive | Hold Q or Ctrl | Hold Dive | Hold B |
@@ -41,14 +42,15 @@ Keyboard shortcuts:
 | --- | --- |
 | R | Restart on the summit; during a race or on its results card, a clean retry (V works too) |
 | Tab | Leaderboard (Tab again to close; Shift+Tab moves between buttons) |
-| F | Face the next checkpoint in a race (T works too) |
+| F | Face the next checkpoint in a race |
+| T | On the summit before the race starts: put the course away and free roam |
 | P or Esc | Pause |
 
 Sound and music are on from your first key or tap, and one **Sound** switch in the pause menu turns both off and on again; the browser remembers it. The pause menu offers each setting only where it does something; the controls themselves are on the strip shown at the start, a longer one on a wide desktop screen. In the pause menu, use the D-pad to move, A to select and B to resume. On a gamepad, View restarts on the summit, as R does. A gamepad that can rumble gives a short pulse on a catch, a corner, a launch, a hard landing and each checkpoint; **Vibration** in the pause menu, the same switch as on a phone, turns it off.
 
 ### The race
 
-The race starts on the summit where you arrive, facing the river, and the clock starts the moment you leave the roof, however you leave it. Hit each checkpoint of light in turn: down the avenue to the water, out over the river where the air tram's cable and the mooring masts give you something to swing from, back to the waterfront, round the city with a block to set up each hard turn, then onto the bridge: beside it, under its deck twice, over it, and down its length to finish on the far bank. A checkpoint counts from any side the moment you touch it, with a bell that climbs a note each time. Miss one and the game says so at once: turn back for it. The checkpoint to reach is bright, keeps its true size and shows through buildings as a faint outline; the one after it is a small faint preview; a map in the corner shows the streets and turns with you, and an arrow at the edge of the screen gives the way and the distance when the checkpoint is out of view. Press **T**, or tap the arrow, and the view turns to face that checkpoint: the view only, so the flight stays yours. **Restart** (**R**, or Restart in the pause menu) takes you back to the summit, and during a run it retries. Your best run's splits are saved in the browser. If the site has a leaderboard (see [Race leaderboard](#race-leaderboard)), every finished run goes on it at once, under your name: the first time, one the game picks for you, which it keeps. The results card gives your time, your rank with the players just above and below you, and your name, which **Change** edits in place. **Retry** (**R**) starts again from the summit; **Free roam** (**Esc**) keeps playing where you finished, with no course: the checkpoints come back only when you restart.
+The race starts on the summit where you arrive, facing the river, and the clock starts the moment you leave the roof, however you leave it. Press **T** while still on the roof to put the course away at once and play in free roam instead: the checkpoints come back only when you restart. Hit each checkpoint of light in turn: down the avenue to the water, out over the river where the air tram's cable and the mooring masts give you something to swing from, back to the waterfront, round the city with a block to set up each hard turn, then onto the bridge: beside it, under its deck twice, over it, and down its length to finish on the far bank. A checkpoint counts from any side the moment you touch it, with a bell that climbs a note each time. Miss one and the game says so at once: turn back for it. The checkpoint to reach is bright, keeps its true size and shows through buildings as a faint outline; the one after it is a small faint preview; a map in the corner shows the streets and turns with you, and an arrow at the edge of the screen gives the way and the distance when the checkpoint is out of view. Press **F**, or tap the arrow, and the view turns to face that checkpoint: the view only, so the flight stays yours. **Restart** (**R**, or Restart in the pause menu) takes you back to the summit, and during a run it retries. Your best run's splits are saved in the browser. If the site has a leaderboard (see [Race leaderboard](#race-leaderboard)), every finished run goes on it at once, under your name: the first time, one the game picks for you, which it keeps. The results card gives your time, your rank with the players just above and below you, and your name, which **Change** edits in place. **Retry** (**R**) starts again from the summit; **Free roam** (**Esc**) keeps playing where you finished, with no course: the checkpoints come back only when you restart.
 
 ## How it works
 
