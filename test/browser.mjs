@@ -548,6 +548,27 @@ async function desktop(page,responses){
   await page.locator('dialog article.panel .back').click()
   await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden)
   assert(await page.evaluate(()=>document.activeElement?.classList.contains('entry')),'Back should return to the Character entry')
+  // The panel sits just where the menu does, on every screen, upright or on
+  // its side: the same width and side, centred the same way, and whole.
+  const placed=()=>page.locator('dialog').evaluate(d=>{
+    const r=d.getBoundingClientRect()
+    return {x:r.x,width:r.width,middle:r.y+r.height/2,whole:d.scrollHeight<=d.clientHeight+1}
+  })
+  for(const [width,height] of [[390,844],[375,667],[360,740],[844,390],[667,375],[740,360],[1280,720]]){
+    const at=width+'x'+height
+    await page.setViewportSize({width,height})
+    const menu=await placed()
+    await entry.click()
+    await page.locator('dialog article.panel .outfits').waitFor()
+    const character=await placed()
+    assert(Math.abs(character.x-menu.x)<1&&Math.abs(character.width-menu.width)<1,
+      `The Character panel is not where the menu is at ${at}: ${JSON.stringify([menu,character])}`)
+    assert(Math.abs(character.middle-menu.middle)<1,`The Character panel is not centred as the menu is at ${at}: ${JSON.stringify([menu,character])}`)
+    assert(character.whole,'The Character panel scrolls at '+at)
+    await page.locator('dialog article.panel .back').click()
+    await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden)
+  }
+  await page.setViewportSize(low)
   // A touch screen's own switches are not offered to the keyboard.
   for(const name of ['toggleAssist','toggleHaptics'])assert(await option(page,name).isHidden(),name+' shown for the keyboard')
   // Sunset has no key: the menu's switch turns it.
