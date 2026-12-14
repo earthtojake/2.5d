@@ -165,6 +165,15 @@ test('net: what one peer sends is what another validates',async()=>{
   assert.deepEqual(sanitize(room.sent[0][1]), mine)
 })
 
+test('net: players already in the room arrive when we join',async()=>{
+  const {net, seen} = wired({existing:['carol']})
+  net.join('R')
+  // The room replays who is already there as soon as we listen.
+  await new Promise(r => queueMicrotask(r))
+  assert.deepEqual(seen.join, ['carol'])
+  assert.equal(net.count, 1)
+})
+
 test('net: sending before a room exists changes nothing',()=>{
   const {net, trystero} = wired()
   net.send(at(1))
@@ -206,10 +215,10 @@ test('net: players come and go with their user events',()=>{
   room.arrive('alice')
   room.arrive('bob')
   assert.deepEqual(seen.join, ['alice','bob'])
-  assert.equal(net.count, 3) // alice, bob, and ourselves
+  assert.equal(net.count, 2) // the others; the game counts itself as one more
   room.depart('alice')
   assert.deepEqual(seen.leave, ['alice'])
-  assert.equal(net.count, 2)
+  assert.equal(net.count, 1)
 })
 
 test('net: peers glide between messages instead of stepping',()=>{
