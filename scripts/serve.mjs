@@ -10,7 +10,7 @@ import worker from '../worker/index.js'
 
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
   '.woff2':'font/woff2','.woff':'font/woff','.mp3':'audio/mpeg','.ico':'image/x-icon','.png':'image/png',
-  '.jpg':'image/jpeg','.webmanifest':'application/manifest+json'}
+  '.jpg':'image/jpeg','.webp':'image/webp','.webmanifest':'application/manifest+json'}
 
 export async function serve(build,port,host='127.0.0.1',bindings={}){
   const home=new URL('../out/'+build+'/',import.meta.url)
@@ -62,5 +62,11 @@ if(import.meta.main){
   const host=process.env.HOST||'127.0.0.1'
   const bindings=board?{PLAY:(await import('../test/d1.mjs')).database().db}:{}
   const server=await serve(build,Number(port||process.env.PORT||4173),host,bindings)
+  // The board's scheduled recount, as the Worker config runs it when deployed.
+  if(board){
+    const recount=()=>worker.scheduled({},bindings,{waitUntil:work=>work.catch(()=>{})})
+    recount()
+    setInterval(recount,600000).unref()
+  }
   console.log('Serving out/'+build+' on http://'+host+':'+server.address().port+'/')
 }

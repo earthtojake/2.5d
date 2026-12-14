@@ -1,8 +1,8 @@
-# swing city
+# swingverse
 
 **[Play it in your browser: swing.earthtojake.com](https://swing.earthtojake.com/)**
 
-An open-world, third-person web-swinging game in a painterly Brooklyn at dusk. Swing between towers, dive down avenues, climb walls, ride the trains, ferries and aerial tram, and race the clock from the summit through checkpoints of light, round the city and across the bridge. The whole city is built in code and painted by custom shaders in Three.js.
+An open-world, third-person rope-swinging game in a painterly Brooklyn at dusk. Swing between towers, dive down avenues, climb walls, ride the trains, ferries and aerial tram, and race the clock from the summit through checkpoints of light, round the city and across the bridge. The whole city is built in code and painted by custom shaders in Three.js.
 
 [![Leaping off a Brooklyn rooftop at sunset](docs/screenshot.jpg)](https://swing.earthtojake.com/)
 
@@ -10,13 +10,11 @@ An open-world, third-person web-swinging game in a painterly Brooklyn at dusk. S
 
 [Watch the 30-second trailer](https://x.com/earthtojake/status/2131870709098107222)
 
-The look is inspired by the Spider-Verse films. This project is not affiliated with Sony Pictures or Marvel.
-
 ## Controls
 
 You start on top of the tallest tower. Hold **W + E** to leap and catch a line. It stays on for as long as you hold it: let go of **E** on the upswing to launch, and press it again to catch the next one. For a faster dive, sprint with **W + Shift**, jump with **Space** and hold **Q**, then switch to **E** near the rooftops and release on the upswing for height. Move into a wall to climb.
 
-Speed builds over a chain of well-timed releases: let go early on the upswing to be thrown forward, later to be thrown up. In the air your momentum is your own: the stick only bends the flight, so use a web zip to change direction, or to reach a roof edge ahead and spring off it. Near a building's corner, a hard turn on the line whips you round it at full speed. Fly into a wall and you run up it on the speed you brought. Meet one at a glance with no line on, on foot or in the air below swinging speed, and you run along it instead, keeping your pace and coming down slowly: **Space** kicks off it, away and up, letting the stick go hops off, and holding the stick into the wall climbs it. Land fast and you roll it out.
+Speed builds over a chain of well-timed releases: let go early on the upswing to be thrown forward, later to be thrown up. In the air your momentum is your own: the stick only bends the flight, so use a rope zip to change direction, or to reach a roof edge ahead and spring off it. Near a building's corner, a hard turn on the line whips you round it at full speed. Fly into a wall and you run up it on the speed you brought. Meet one at a glance with no line on, on foot or in the air below swinging speed, and you run along it instead, keeping your pace and coming down slowly: **Space** kicks off it, away and up, letting the stick go hops off, and holding the stick into the wall climbs it. Land fast and you roll it out.
 
 On a touch screen the three action buttons sit together under the right thumb: Swing where it rests, Jump above it and Dive below. The thumb finds them by feel, from well outside their drawn edges, and after a jump or a dive can slide back down onto Swing without lifting, to catch a line again. A thumb on Swing stays on Swing however far it drags to aim. A pressed button lights up and, where the phone can, gives a short pulse; **Vibration** in the pause menu turns that off, and reduced motion silences it. A **camera assist**, on touch screens only and off until you turn it on with its switch in the pause menu, lets the view look after itself, since one thumb there has to hold the line and turn the view at once. In a race the view leads the way: left alone, it comes round to the checkpoint ahead, past a block in between and up or down to it, and as that checkpoint nears it opens toward the one after. In free roam it comes round behind your flight. It turns only the view, as your thumb would: drag the view and it is yours at once, and a moment after you let go the assist eases back in.
 
@@ -31,7 +29,7 @@ On a touch screen the three action buttons sit together under the right thumb: S
 | Jump | Space | Jump | A |
 | Swing | Hold E | Hold Swing and drag to aim | Hold RT |
 | Dive | Hold Q or Ctrl | Hold Dive | Hold B |
-| Web zip | Space in mid-air | Jump in mid-air | A in mid-air |
+| Rope zip | Space in mid-air | Jump in mid-air | A in mid-air |
 | Point launch | Space again as a zip reaches a ledge or roof edge | Jump again as it lands | A again as it lands |
 | Corner swing | Hold E and steer hard with A or D | Hold Swing and flick it sideways | Hold RT and push the stick sideways |
 | Pause and controls | Esc, P or / | Pause | Menu |
@@ -46,7 +44,7 @@ Keyboard shortcuts:
 | T | On the summit before the race starts: put the course away and free roam |
 | P or Esc | Pause |
 
-Sound and music are on from your first key or tap, and one **Sound** switch in the pause menu turns both off and on again; the browser remembers it. The pause menu offers each setting only where it does something; the controls themselves are on the strip shown at the start, a longer one on a wide desktop screen. In the pause menu, use the D-pad to move, A to select and B to resume. On a gamepad, View restarts on the summit, as R does. A gamepad that can rumble gives a short pulse on a catch, a corner, a launch, a hard landing and each checkpoint; **Vibration** in the pause menu, the same switch as on a phone, turns it off.
+Sound and music are on from your first key or tap, and one **Sound** switch in the pause menu turns both off and on again; the browser remembers it. The pause menu offers each setting only where it does something; on a keyboard or gamepad the controls themselves are on the strip shown at the start, a longer one on a wide desktop screen; a phone shows only its buttons. In the pause menu, use the D-pad to move, A to select and B to resume. On a gamepad, View restarts on the summit, as R does. **Character** in the pause menu chooses who plays (Rook, Tam, Nia or Kai, each in an outfit of their own), the outfit and the rope color; the rope is white until you pick another, and the browser remembers what you pick. A gamepad that can rumble gives a short pulse on a catch, a corner, a launch, a hard landing and each checkpoint; **Vibration** in the pause menu, the same switch as on a phone, turns it off.
 
 ### The race
 
@@ -80,10 +78,21 @@ mkdir -p out/scans
   -P scripts/rig.py -- "$ARCHIVES" out/scans
 ```
 
+The other people in the Character panel are built on that skeleton from the MakeHuman base body ([MPFB 2](https://github.com/makehumancommunity/mpfb2), its assets CC0 1.0). Download its source and point the [person script](scripts/person.py) at its `src/mpfb/data` directory, once for each person in [scripts/people](scripts/people) (needs Python with numpy). A person with a `face` entry (Kai) takes the head from the [ICT Face Model](https://github.com/ICT-VGL/ICT-FaceKit) (MIT License, see [License](#license)): download that repository too and pass its `FaceXModel` directory as well. Without them the game still builds, with Rook alone:
+
+```sh
+MPFB=/path/to/mpfb2/src/mpfb/data
+FACEKIT=/path/to/ICT-FaceKit/FaceXModel
+mkdir -p out/scans/people
+for f in scripts/people/*.json; do
+  python3 scripts/person.py "$MPFB" out/scans/Carla.glb "$f" out/scans/people/$(basename "$f" .json).glb "$FACEKIT"
+done
+```
+
 ### 2. Pack, record and run
 
 ```sh
-npm run pack    # out/pack.bin: paintings, compressed mesh, color map and walk
+npm run pack    # out/pack.bin: paintings, compressed mesh, color map and walk; out/people/
 npm run sound   # out/sound/rooftops.mp3 and crossings.mp3 (takes about a minute)
 npm run dev     # builds out/build and serves it through the Worker
 ```
@@ -114,11 +123,11 @@ npm test               # play-count unit tests, then browser checks on a test bu
 npm run test:footing   # movement and climbing against the real city geometry
 ```
 
-`npm test` runs the [play-count tests](test/activity.test.mjs) on Node's SQLite, builds `out/test` and drives it in headless Chromium through a temporary local Worker ([`test/browser.mjs`](test/browser.mjs)): delivery, keyboard, mouse, simulated touch in both orientations, the race, audio and the visual toggles. The leaderboard's own tests ([`test/race.test.mjs`](test/race.test.mjs)) run with the play-count tests. Screenshots go to `out/shots/`. Playwright's Chromium is used if installed (`npx playwright install chromium`); otherwise set `CHROME` to a Chromium executable. Software WebGL works but is slow, so allow several minutes.
+`npm test` runs the [play-count tests](test/activity.test.mjs) and the [race attempt tests](test/attempts.test.mjs) on Node's SQLite, builds `out/test` and drives it in headless Chromium through a temporary local Worker ([`test/browser.mjs`](test/browser.mjs)): delivery, keyboard, mouse, simulated touch in both orientations, the race, audio and the visual toggles. The leaderboard's own tests ([`test/race.test.mjs`](test/race.test.mjs)) run with the play-count tests. Screenshots go to `out/shots/`. Playwright's Chromium is used if installed (`npx playwright install chromium`); otherwise set `CHROME` to a Chromium executable. Software WebGL works but is slow, so allow several minutes.
 
 `npm run test:course` flies the race with two scripted pilots, a newcomer holding Swing and a practised one releasing on the upswing, zipping and swinging round corners, and fails if either cannot finish or the times drift out of range ([`test/course.mjs`](test/course.mjs)). Run it after moving a checkpoint or retuning the movement.
 
-`npm run test:race` builds `out/capture` and plays the race in a browser from the start to the leaderboard ([`test/race.mjs`](test/race.mjs)): a missed checkpoint, leaving the course, the run sent at the finish, the results card, names, play without a database, touch and gamepad.
+`npm run test:race` builds `out/capture` and plays the race in a browser from the start to the leaderboard ([`test/race.mjs`](test/race.mjs)): a missed checkpoint, leaving the course, the run sent at the finish, the record of each attempt, the results card, names, play without a database, touch, gamepad and the count of who is playing.
 
 `npm run test:offload` builds `out/capture` and builds the city three times: with some districts in Web Workers (the default), with every district on the main thread (`?workers=0`), and as a browser without `OffscreenCanvas` would. It fails unless all three send the same vertex, index and light buffers to WebGL and make the same collision shapes and the same scene, and the first two the same atlases ([`test/offload.mjs`](test/offload.mjs)). Run it after changing a district that builds in a worker ([`src/world/offloaded.js`](src/world/offloaded.js)).
 
@@ -141,15 +150,17 @@ Built with `SIGNUP=on`, the game shows a **Get Updates** form in the pause menu 
 
 ### Play counts
 
-The game can report anonymous session totals (active time, swings, jumps, distance and so on) to `/play` on first movement, every 30 seconds of play and when play stops. A random browser ID lasts 90 days, and the Worker hashes both IDs before storage. There are no positions, keystrokes or network addresses, and no read endpoint.
+The game can report anonymous session totals (active time, swings, jumps, distance and so on) to `/play` on first movement, every 30 seconds of play and when play stops. A random browser ID lasts 90 days, and the Worker hashes both IDs before storage. There are no positions, keystrokes or network addresses, and no endpoint reads them back row by row: the only figures read back are two counts, the race leaderboard's count of browsers that have started a race and the number playing now (below).
 
 Reporting is off unless you set it up:
 
 1. `npx wrangler d1 create swing-play`, then uncomment `d1_databases` in `wrangler.jsonc` and paste the database ID.
-2. `npx wrangler d1 execute swing-play --remote --file worker/play.sql`, and the same with `worker/vitals.sql`
+2. `npx wrangler d1 execute swing-play --remote --file worker/play.sql`, and the same with `worker/vitals.sql` and `worker/attempts.sql`
 3. Deploy with your site's origin: `PLAY_ORIGIN=https://your.domain npm run deploy`
 
 Rows older than 90 days are pruned as new sessions arrive.
+
+The game shows how many are playing now, a count only, from 100 up, asking twice a minute while the tab is on show: `/play/live` answers with the number of browsers whose last report in the past 75 seconds said they were in play, counted at most once every ten seconds per location and read through the `play_recent` index (run `worker/play.sql` again to add it to an existing database).
 
 The same switches cover load counts at `/vitals`: daily tallies of how many pages reached each loading stage (scene downloaded, city built, first frame, first input), load-time buckets, lost graphics contexts and error messages (a hash and the first 80 characters, with addresses cut to a file name). Each tally is keyed only by day, device class (phone, tablet, desktop) and GPU family, and no request leaves a row of its own.
 
@@ -159,13 +170,22 @@ Race starts, finishes and shares are counted with the other totals. A database m
 npx wrangler d1 execute swing-play --remote --command "ALTER TABLE play_sessions ADD COLUMN shares INTEGER NOT NULL DEFAULT 0"
 ```
 
+Each report and each race attempt record (below) also says who was playing, in which outfit and with which rope color, as the game's short ids (`tam`, `tide`, `white`). The Worker stores only ids it knows. A page loaded before these were sent reports none, and its rows keep them empty. A database made before them needs the columns added once, before the Worker that sends them is deployed:
+
+```sh
+npx wrangler d1 execute swing-play --remote --file worker/look.sql
+```
+
+Each race attempt also leaves one record, sent to `/play/attempt` when it ends ([`attempts.js`](worker/attempts.js)). An attempt runs from the moment the clock starts to the finish, a restart (**R**, Restart, Retry), the race calling it off (too far from the next checkpoint, or too long without one), a minute with no input and no checkpoint, or the page being hidden or closed (sent as a beacon). The record holds the time at each checkpoint reached, in hundredths of a second from the start, how the attempt ended, the time on its clock then, how many times it was left and taken up again, how many rings it flew past outside the rim (a course of spheres has none), the course and movement versions, the input type, whether camera assist was on, the graphics tier, the attempt's number in the play session, whether the browser had finished the course before and the look it was run in. An attempt left and taken up again keeps its ID, and its later record replaces the first. The IDs are hashed as for the play counts, with the attempt's own random ID, so an attempt joins its session. There are no positions, keystrokes or network addresses, nothing about the player's path between checkpoints, and no read endpoint. Records older than 90 days are pruned as new ones arrive. A database without the `race_attempts` table drops the records until `worker/attempts.sql` is applied.
+
 ### Race leaderboard
 
 With a database bound, every finished run goes on today's board and the all-time board from its results card, and the pause menu gains a **Leaderboard**. Without one, the leaderboard is hidden and best times stay in the browser.
 
 1. Bind the same D1 database as the play counts (step 1 above), then `npx wrangler d1 execute swing-play --remote --file worker/race.sql`
 2. Optional: uncomment `ratelimits` in `wrangler.jsonc` to limit writes per browser at the edge.
-3. Deploy. Board reads are cached at the edge for ten seconds, so a busy day doesn't reach the database on every view (the Cache API works on a custom domain, not on `workers.dev`).
+3. Optional: uncomment `triggers` in `wrangler.jsonc`. Every ten minutes the Worker counts the browsers whose play counts hold a race start and stores the number in `race_stats`, and the board shows it ("Top 50 of 17,573"). Counting reads every play session, so it runs on the schedule, never on a board read; a database made before `race_stats` needs `worker/race.sql` applied again (it only adds what is missing).
+4. Deploy. Board reads are cached at the edge for ten seconds, so a busy day doesn't reach the database on every view (the Cache API works on a custom domain, not on `workers.dev`).
 
 A database made before rows recorded the movement's version keeps working, and stores runs without it; to start recording it, add the column once, before you deploy (rows from before it read as empty, and were all set on 2.5):
 
@@ -175,9 +195,9 @@ npx wrangler d1 execute swing-play --remote --command "ALTER TABLE race_times AD
 
 To try it locally, `npm run preview -- --board` keeps a board in memory until the server stops.
 
-**What is stored.** One row per browser, per course version and per board: the player's name (one the game picked, until they change it), the time and its splits, the input type (keyboard, touch or gamepad), the version of the movement the time was set on and a hash of a random browser ID. The name is the only identifying thing stored. There are no accounts, network addresses or paths through the city. Nothing about a run leaves the browser until it is finished: the run and the name are sent from the results card, whatever the Stats setting. Daily boards older than five weeks are deleted as players arrive.
+**What is stored.** One row per browser, per course version and per board: the player's name (one the game picked, until they change it), the time and its splits, the input type (keyboard, touch or gamepad), the version of the movement the time was set on and a hash of a random browser ID. The name is the only identifying thing stored. There are no accounts, network addresses or paths through the city. Nothing about a run goes on a board until it is finished: the run and the name are sent from the results card. The anonymous record of each attempt is kept apart from the boards and holds no name (see [Play counts](#play-counts)). Daily boards older than five weeks are deleted as players arrive.
 
-**One row per name.** A board shows each name once: names that differ only in case, spaces, `_` or `-` are one name, so one player on two browsers, or two players who chose the same name, share a row. It holds the best visible time set under the name, the earlier one on a tie, spelled as that row is. A rank counts the names ahead, so the rank on the results card is the row's place on the board. Nothing is merged in the database: every browser keeps its own row, and hiding one leaves the name's other rows on the board. The board lists the top 50 and says how many names it holds in all ("Top 50 of 1,234"), counted the same way.
+**One row per name.** A board shows each name once: names that differ only in case, spaces, `_` or `-` are one name, so one player on two browsers, or two players who chose the same name, share a row. It holds the best visible time set under the name, the earlier one on a tie, spelled as that row is. A rank counts the names ahead, so the rank on the results card is the row's place on the board. Nothing is merged in the database: every browser keeps its own row, and hiding one leaves the name's other rows on the board. The board lists the top 50 and says how many players have started a race ("Top 50 of 17,573"), as does the results card beside the rank ("Out of 17,573"): browsers whose play counts hold a race start, recounted every ten minutes. Until a count is stored, the board says how many names it holds, counted the same way, and the card says nothing.
 
 **Checks.** The Worker trusts nothing the game says: names are 3 to 12 letters, digits, spaces, `_` or `-`, folded to ASCII, with no links and no word from a short list ([`words.js`](src/game/routes/words.js)), read through case, accents, repeated letters, digits and symbols for letters, v for u, separators and camelCase ([`names.js`](src/game/routes/names.js)). Slurs and words no real word or name contains are refused anywhere in a name, with a few real words and names that hold one spared; ordinary swear words are refused only as a word of their own, so Scunthorpe, Dickens and Nazir stay. The game runs the same check as the player types and asks for another name; a name the board refuses keeps the old one, and a run sent under a refused name waits to go under a new one. A run must pass every checkpoint in order, with no split and no total faster than the course allows and under an hour, and is accepted once, on a signed ticket the game asks for at the finish, and not within seconds of the browser's last entry. The run's own clock is what is checked, so a slow phone, a long wait on the summit or a run sent minutes after it ended all count. If the board can't be reached at the finish, the card keeps the run and the name, says so, and sends them when the board is back while the page is open. A new name moments after a run waits a few seconds for the board to take it.
 
@@ -221,3 +241,29 @@ npx wrangler d1 execute swing-play --remote --command "INSERT OR IGNORE INTO rac
 ## License
 
 Code and the paintings in `art/` are released under the [MIT License](LICENSE). The Renderpeople models are not included and remain under their publisher's license. The refused words in [`words.js`](src/game/routes/words.js) are a shortened selection, with additions, from the [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) by Shutterstock, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Kai's head is built from the [ICT Face Model](https://github.com/ICT-VGL/ICT-FaceKit) (ICT-FaceKit), used under its MIT License:
+
+```
+MIT License
+
+Copyright (c) 2020 USC Institute for Creative Technologies
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

@@ -29,7 +29,8 @@
   -webkit-tap-highlight-color:transparent;
 }
 .ink-controls [hidden],
-.ink-controls:not(.touch) :is(.thumbs,.pad),
+.ink-controls:not(.touch) .pad,
+.ink-controls.touch .cue,
 .ink-controls:not(.keys) .keys,
 .ink-controls:not(.controller) .gamepad,
 .ink-controls:not(.keys) button kbd {display:none!important}
@@ -104,7 +105,7 @@
   .ink-controls .cue .keys i {display:none}
 }
 @media (max-width:460px) {
-  .ink-controls .cue .thumbs span,.ink-controls .cue i {display:none}
+  .ink-controls .cue i {display:none}
 }
 @media (max-width:370px) {
   .ink-controls .cue {padding-inline:10px}
@@ -311,7 +312,7 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.skip) {top:calc(var(--top)
 .ink-controls .actions span {overflow:hidden;text-overflow:ellipsis}
 .ink-controls.keys .actions button {justify-content:flex-start;padding-inline:10px}
 .ink-controls .actions kbd {margin-left:auto}
-/* The offered panel's swatch: the colour it is set to, in a ring of ink. */
+/* The offered panel's swatch: what it gives (the portrait of the person playing), in a ring of ink. */
 .ink-controls .actions .swatch {width:20px;height:20px;border-radius:50%;border:2px solid var(--ink);background:var(--sun)}
 .ink-controls .actions[data-n="3"] {gap:8px}
 .ink-controls .actions[data-n="3"] button {flex-direction:column;justify-content:center;height:58px;gap:3px;font-size:14px;padding-inline:4px}
@@ -357,8 +358,11 @@ body:has(>#open-full) .ink-controls .play :is(.pause,.skip) {top:calc(var(--top)
 .ink-controls .settings .switch[aria-pressed="false"] {color:#73444b}
 .ink-controls .settings .switch[aria-pressed="false"] svg {background:none;box-shadow:inset 0 0 0 1.5px #73444b66;opacity:.8}
 .ink-controls .settings .switch[aria-pressed="false"] b {opacity:.8}
-.ink-controls .credit {grid-column:1/-1;display:block;text-align:center;margin:12px 0 -6px;font-size:13px;line-height:1}
-.ink-controls .credit a {display:inline-block;padding:4px 8px;color:#73444b;text-decoration:none}
+/* The two links sit on one line, and wrap whole when they don't fit. Each
+   reaches 8px above and below its line, for a finger, without moving it. */
+.ink-controls .credit {grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;margin:12px 0 -6px;font-size:13px;line-height:1}
+.ink-controls .credit a {display:inline-block;margin:-8px 0;padding:12px 8px;color:#73444b;text-decoration:none}
+.ink-controls .credit .dot {color:#73444b99}
 .ink-controls .credit a:is(:hover,:focus-visible) {color:var(--ink);text-decoration:underline}
 /* The sign-up row, under the options, and the same field on the results card. */
 .ink-controls .news {grid-column:1/-1;position:relative;margin-top:12px;padding-top:13px}

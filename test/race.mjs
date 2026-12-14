@@ -12,16 +12,20 @@ import { extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright-core'
-import { race as handler } from '../worker/race.js'
+import { race as handler, recount } from '../worker/race.js'
+import { attempts as attempt } from '../worker/attempts.js'
 import { rings, facing, version, legs, start, fastest } from '../src/game/routes/course.js'
 import { database } from './d1.mjs'
+import { live as playing } from '../worker/live.js'
+import { fullGame } from '../src/card.js'
 
 const {values:{only,help}}=parseArgs({options:{only:{type:'string'},help:{type:'boolean'}}})
 if(help){
   console.log(`Usage: node test/race.mjs [--only desktop,outage,local,touch,gamepad,quiet]
 Checks the start, a missed checkpoint, leaving the course, the results card, the run sent at the finish, names,
+the record of each attempt (strayed, restarted, finished, hidden and back),
 the leaderboard, a board out of reach and back, play without a database, touch
-layouts and a gamepad.
+layouts, a gamepad and the count of who is playing.
 Screenshots go to out/shots/race/. Set CHROME to override Chromium.`)
   process.exit(0)
 }
@@ -50,7 +54,8 @@ async function visit({env={},touch=false,size=[960,540],init,storage={},subscrib
   await context.grantPermissions(['clipboard-read','clipboard-write']).catch(()=>{})
   const page=await context.newPage()
   page.setDefaultTimeout(240000)
-  const errors=[],calls=[],away=[]
+  // `asks`: the game's reads of how many are playing, apart from `calls`.
+  const errors=[],calls=[],away=[],attempted=[],asks=[]
   page.on('pageerror',e=>errors.push(e.stack||e.message))
   page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource/.test(m.text()))errors.push(m.text())})
   await context.route('**/*',async route=>{
@@ -68,6 +73,29 @@ async function visit({env={},touch=false,size=[960,540],init,storage={},subscrib
         return route.fulfill({status,headers:{...cors,'Content-Type':'application/json'},body:JSON.stringify(body)})
       }
       return route.abort()
+    }
+    // How many are playing: the Worker's own count on the database, or
+    // `env.live` when set, a number to answer with, as on a busy day.
+    if(url.pathname==='/play/live'){
+      const down=typeof env.down==='function'?env.down(url.pathname):env.down
+      if(down){
+        asks.push({method:request.method(),path:url.pathname,status:0})
+        return route.abort('connectionrefused')
+      }
+      const response=env.live===undefined?await playing(new Request(url),env.PLAY,Date.now(),null):
+        new Response(JSON.stringify({live:env.live,at:Math.floor(Date.now()/1000)}),{headers:{'Content-Type':'application/json'}})
+      asks.push({method:request.method(),path:url.pathname,status:response.status})
+      return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),
+        body:Buffer.from(await response.arrayBuffer())})
+    }
+    // A race attempt's record, answered by the Worker's own handler.
+    if(url.pathname==='/play/attempt'){
+      const body=request.postData()??''
+      const headers={...request.headers(),'content-length':String(Buffer.byteLength(body))}
+      const down=typeof env.down==='function'?env.down(url.pathname):env.down
+      const response=await attempt(new Request(url,{method:request.method(),headers,body}),down?undefined:env.PLAY,Date.now())
+      attempted.push({status:response.status,type:request.resourceType(),body:JSON.parse(body)})
+      return route.fulfill({status:response.status})
     }
     if(url.pathname.startsWith('/race/')||url.pathname==='/play'){
       const body=request.postData()
@@ -178,13 +206,36 @@ async function visit({env={},touch=false,size=[960,540],init,storage={},subscrib
     if(!subscribe)assert.deepEqual(away.filter(r=>r.method!=='GET'),[],'Nothing is posted away from the game')
     await context.close()
   }
+  // Wait for the page to have sent `n` attempt records.
+  const sentAttempts=async n=>{
+    for(let i=0;i<400&&attempted.length<n;i++)await page.waitForTimeout(50)
+    await page.waitForTimeout(100)
+    assert.equal(attempted.length,n,'Attempt records: '+JSON.stringify(attempted.map(a=>a.body.end)))
+    if(attempted.at(-1).status!==204)console.error('Refused attempt record:',JSON.stringify(attempted.at(-1).body))
+    return attempted.at(-1)
+  }
+  // The page as if put out of sight, and back.
+  const hide=hidden=>page.evaluate(hidden=>{
+    Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden})
+    Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>hidden?'hidden':'visible'})
+    document.dispatchEvent(new Event('visibilitychange'))
+  },hidden)
   current={page,errors,calls}
-  return {page,context,calls,away,errors,frames,peek,warp,rest,through,leave,fly,run,shot,hud,shows,card,inView,marks,apart,done}
+  return {page,context,calls,asks,away,errors,attempted,sentAttempts,hide,frames,peek,warp,rest,through,leave,fly,run,shot,hud,shows,card,inView,marks,apart,done}
 }
 
 // The visit under test, to explain a failure.
 let current
 const posts=(calls,path)=>calls.filter(c=>c.method==='POST'&&c.path===path)
+
+// `n` browsers that have each started a race, and one that only roamed, as
+// play counts would hold them, then the Worker's scheduled recount.
+async function raced(db,sql,n){
+  sql.exec(`WITH RECURSIVE k(i) AS (SELECT 0 UNION ALL SELECT i+1 FROM k WHERE i<${n})
+    INSERT INTO play_sessions SELECT 's'||i,'p'||i,'2026-12-12',0,0,'touch',1,0,60000,0,0,0,0,0,0,
+      CASE WHEN i<${n} THEN 1 ELSE 0 END,0,0,0,0,0,0,0,0,0,'rook','dusk','white' FROM k`)
+  assert.equal(await recount(db),n)
+}
 
 async function desktop(){
   const {db,sql}=database()
@@ -201,8 +252,9 @@ async function desktop(){
   seed('all','seed-swift','Swift',900,earlier)
   const dated=at=>new Date(at*1000).toLocaleDateString('en',{day:'numeric',month:'short',timeZone:'UTC'})
   const game=await visit({env:{PLAY:db}})
-  const {page,calls,peek,warp,rest,through,leave,run,shot,hud,shows,card,frames,marks}=game
+  const {page,calls,peek,warp,rest,through,leave,run,shot,hud,shows,card,frames,marks,attempted,sentAttempts,inView}=game
   const key=k=>page.keyboard.press(k)
+  const kept=()=>sql.prepare('SELECT * FROM race_attempts ORDER BY received_at,end_reason').all()
 
   // On the summit the first ring is lit, with one line of help and no clock.
   assert.deepEqual((await peek()).position.map(Math.round),[start.x,start.y,start.z])
@@ -210,9 +262,8 @@ async function desktop(){
   await hud('.hint').waitFor()
   assert.match(await hud('.hint').textContent(),/\w/)
   assert(await hud('.watch').isHidden(),'Clock shown in free roam')
-  // Under it, the all-time record from the board's first read.
-  await page.locator('.ink-today').waitFor()
-  assert.deepEqual(await page.locator('.ink-today span, .ink-today b').allTextContents(),['Record','0:09.00','Swift'])
+  // No record line on the summit.
+  assert.equal(await page.locator('.ink-today').count(),0)
   await shot('spawn')
   assert.equal(posts(calls,'/race/start').length,0)
   await page.locator('dialog [data-do="board"]').waitFor({state:'attached'})
@@ -232,13 +283,14 @@ async function desktop(){
   await page.waitForFunction(()=>document.querySelector('.ink-route time').textContent!=='0:00.00')
   // Nothing about the run is sent while it is flown.
   assert.equal(calls.filter(c=>c.method==='POST').length,0)
-  assert(await page.locator('.ink-today').isHidden(),'The record shown during a run')
   await shot('started')
   await rest(.9)
   await through(0)
   assert.equal((await peek()).mark,1)
   // A first run has no best to compare with: one clock only.
   assert(await hud('.split').isHidden(),'Split shown without a best run')
+  // Each leg takes at least the time the course allows, as a real one does.
+  await rest(fastest[1]/100)
   await through(1)
   assert.equal((await peek()).mark,2)
 
@@ -258,6 +310,7 @@ async function desktop(){
   await shows('.range',/^\d+ m$/)
   assert.equal((await peek()).mark,2)
   await shot('arrow')
+  await rest(fastest[2]/100)
   await through(2)
   assert.equal((await peek()).mark,3)
   log('Start by the light, splits, a missed checkpoint and the arrow passed')
@@ -275,9 +328,39 @@ async function desktop(){
   assert.equal((await peek()).race,'idle')
   await hud('.watch').waitFor({state:'hidden'})
   log('Leaving the course returned to free roam')
+  // The attempt is recorded as the race calls it off: three checkpoints, then
+  // strayed. Only its splits, how it ended and the look it was run in (Rook,
+  // in his own outfit, with the white rope), under this browser's IDs.
+  const strayed=await sentAttempts(1)
+  assert.equal(strayed.status,204)
+  assert.equal(strayed.type,'fetch')
+  assert.deepEqual(Object.keys(strayed.body).sort(),['assist','attempt','breaks','course','elapsed_cs','end','input',
+    'missed','number','outfit','person','physics','player','revision','rope','session','splits','tier','version','veteran'])
+  assert.deepEqual([strayed.body.person,strayed.body.outfit,strayed.body.rope],['rook','dusk','white'])
+  assert.deepEqual([strayed.body.end,strayed.body.splits.length,strayed.body.number,strayed.body.input,strayed.body.veteran,
+    strayed.body.course,strayed.body.revision],['strayed',3,1,'keyboard',0,version,1])
+  assert(strayed.body.elapsed_cs-strayed.body.splits[2]>=350,'Strayed only after the stray time')
+  assert.equal(strayed.body.player,await page.evaluate(()=>JSON.parse(localStorage.getItem('swing-browser')).id))
+  assert.deepEqual(kept().map(r=>[r.end_reason,r.rings]),[['strayed',3]])
+
+  // R from the summit's free roam sends nothing more. Away again, and R
+  // during the run: a restart after one checkpoint.
+  await key('r')
+  await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
+  await leave()
+  await frames(2)
+  await rest(.9)
+  await through(0)
+  await rest(1)
+  assert.equal(attempted.length,1)
+  await key('r')
+  const restarted=await sentAttempts(2)
+  assert.deepEqual([restarted.status,restarted.body.end,restarted.body.splits.length,restarted.body.number],[204,'restart',1,2])
+  assert.notEqual(restarted.body.attempt,strayed.body.attempt)
+  assert.equal(restarted.body.session,strayed.body.session)
+  log('An attempt record for leaving the course and for a restart')
 
   // R puts the player back on the summit, facing the start. Then a whole run.
-  await key('r')
   await page.waitForFunction(y=>Math.round(study.draw({steps:0,blind:true}).position[1])===y,start.y)
   assert.equal(calls.filter(c=>c.method==='POST').length,0)
   await run()
@@ -298,6 +381,13 @@ async function desktop(){
   assert.deepEqual(Object.keys(sent[0].body).sort(),['id','input','name','physics','route','splits','token','v'])
   assert.equal(sent[0].body.name,suggested)
   assert.equal(sent[0].body.splits.length,rings.length)
+  // The finish sends its attempt record too, with the same splits as the board.
+  const finished=await sentAttempts(3)
+  assert.deepEqual([finished.status,finished.body.end,finished.body.number,finished.body.veteran],[204,'finish',3,0])
+  assert.deepEqual(finished.body.splits,sent[0].body.splits)
+  assert.equal(finished.body.elapsed_cs,sent[0].body.splits.at(-1))
+  assert.deepEqual(kept().filter(r=>r.end_reason==='finish').map(r=>[r.rings,r.time_cs,r.since_ring_cs]),
+    [[rings.length,sent[0].body.splits.at(-1),0]])
   const mine=sql.prepare("SELECT * FROM race_times WHERE name=? ORDER BY board").all(suggested)
   assert.deepEqual(mine.map(r=>r.board),[today,'all'])
   assert.notEqual(mine[0].player_id,sent[0].body.id)
@@ -367,6 +457,9 @@ async function desktop(){
   await page.waitForFunction(()=>document.querySelector('article.race .slice li.own .name')?.textContent==='Rook One')
   assert.deepEqual(await card('.slice .name').allTextContents(),['Swift','Wren','Rook One','Kite','Finch'])
   assert.equal(await card('.place').textContent(),'#3 all time')
+  // Nothing counted yet: no count beside the rank.
+  assert.equal(await card('.standing .of').textContent(),'')
+  assert(await card('.standing .of').isHidden(),'A count beside the rank with none stored')
   // One submit for the run; nothing more was sent for it.
   assert.equal(posts(calls,'/race/submit').length,1)
   await shot('card-sent')
@@ -387,6 +480,13 @@ async function desktop(){
   assert.equal(await card('.list').getAttribute('role'),'region')
   assert(await card('.list').evaluate(e=>e===document.activeElement),'The list should hold the focus')
   await shot('board')
+  // Out of every player who has started a race, once the Worker has counted them.
+  await raced(db,sql,17573)
+  await card('.back').click()
+  await card('.trophy').click()
+  await page.waitForFunction(()=>document.querySelector('article.race .board .count').textContent==='Top 5 of 17,573')
+  assert.equal(await card('.board .count').evaluate(e=>getComputedStyle(e).textTransform),'uppercase')
+  await shot('board-racers')
   // Names are text. Markup in a stored name is shown, not run.
   sql.prepare("UPDATE race_times SET name='<img src=x>' WHERE name='Kite'").run()
   await card('.back').click()
@@ -435,6 +535,9 @@ async function desktop(){
   assert.deepEqual(sql.prepare("SELECT board,time_cs FROM race_times WHERE name='Rook Two' ORDER BY board").all()
     .map(r=>r.time_cs),Array(2).fill(stored()[1].body.splits.at(-1)))
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM race_times").get().n,9)
+  // Retry from the card is a new attempt, by a browser that has finished before.
+  const again=await sentAttempts(4)
+  assert.deepEqual([again.body.end,again.body.number,again.body.veteran],['finish',4,1])
   log('Second finish sent at once under the kept name, and replaced the entry:',second)
 
   // A slower run goes on too, and the board keeps the best. R retries from the card.
@@ -444,6 +547,17 @@ async function desktop(){
   assert.match(await card('.versus').textContent(),/^Best \d:[0-5]\d\.\d\d$/)
   await card('.place.rank').waitFor()
   assert.equal(await card('.place').textContent(),'#3 all time')
+  // Counted since: how many have raced, beside the rank, and the
+  // card still fits a desktop window.
+  await page.waitForFunction(()=>document.querySelector('article.race .standing .of').textContent==='Out of 17,573')
+  for(const [width,height] of [[960,540],[1280,720],[1150,700]]){
+    await page.setViewportSize({width,height})
+    for(const q of ['.standing .place','.standing .of','.who .change','.again','.roam'])await inView(card(q),`${width}x${height} card ${q}`)
+    assert(await page.evaluate(()=>{const a=document.querySelector('article.race');return a.scrollHeight<=a.clientHeight+1}),
+      `The results card scrolls at ${width}x${height}`)
+    if(width===1280)await shot('card-racers')
+  }
+  await page.setViewportSize({width:960,height:540})
   assert.equal(stored().length,3)
   assert.equal(sql.prepare("SELECT time_cs FROM race_times WHERE name='Rook Two' AND board='all'").get().time_cs,
     stored()[1].body.splits.at(-1))
@@ -516,6 +630,12 @@ async function desktop(){
   assert(Math.abs(angle(byClick,byKey))<.15,`A middle click faced ${byClick}, F ${byKey}, from ${from}`)
   assert.equal(await page.evaluate(()=>window.middle),true,'The browser kept its own middle click')
   assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false)
+  // One record for each attempt, five in all: the free roam after the third
+  // finish and the Restart from the menu sent nothing.
+  await sentAttempts(5)
+  assert.deepEqual(attempted.map(a=>a.body.end),['strayed','restart','finish','finish','finish'])
+  assert.equal(new Set(attempted.map(a=>a.body.attempt)).size,5)
+  assert.deepEqual(kept().map(r=>r.end_reason).sort(),['finish','finish','finish','restart','strayed'])
   await game.done()
   log('Slower run, Escape to a free roam with no course, Restart from the menu and a middle click to face the checkpoint passed')
 }
@@ -525,7 +645,7 @@ async function desktop(){
 // on the board by itself once the board is back, with a ticket from before
 // the restart replaced. Restart from the card keeps an unsent run for later.
 async function outage(){
-  const env={PLAY:database().db,down:true}
+  const env={PLAY:database().db,down:true,live:187}
   const game=await visit({env})
   const {page,run,card,calls,shot,peek}=game
   const key=k=>page.keyboard.press(k)
@@ -537,6 +657,10 @@ async function outage(){
   // menu looks again.
   await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
   await page.waitForFunction(()=>document.querySelector('dialog [data-do="board"]').hidden===false)
+  // Nor can the count of who is playing be had: none is shown.
+  for(let i=0;i<100&&!game.asks.length;i++)await page.waitForTimeout(100)
+  assert(game.asks.some(c=>c.status===0))
+  assert(await page.locator('.ink-live').isHidden(),'A count shown while it cannot be had')
   env.down=false
   await key('Escape')
   await page.locator('dialog[open]').waitFor()
@@ -640,7 +764,9 @@ async function local(){
 
 // Touch, upright and on its side: everything on the screen and big enough.
 async function touch(){
-  const {db}=database()
+  const {db,sql}=database()
+  // A long count above the board, which must still fit a phone.
+  await raced(db,sql,17573)
   // The Get Updates form, in a build that has it, is answered here.
   const subscribed=[]
   const game=await visit({env:{PLAY:db},touch:true,size:[390,844],subscribe:body=>{
@@ -672,7 +798,12 @@ async function touch(){
   await card('.place.rank').waitFor()
   assert.equal(await card('.place').textContent(),'#1 all time')
   await card('.slice li.own').waitFor()
-  for(const q of ['.results header','.clock','.standing','.slice','.who','footer'])await inView(card(q),'Portrait '+q)
+  // How many have raced, beside the rank.
+  await page.waitForFunction(()=>document.querySelector('article.race .standing .of').textContent==='Out of 17,573')
+  // A first finish opens an outfit: one line under the rank, and nothing pushed out.
+  await card('.prize').waitFor()
+  assert.match(await card('.prize').textContent(),/^New outfits? unlocked: [A-Z][a-z]+( & [A-Z][a-z]+)?$/)
+  for(const q of ['.results header','.clock','.standing','.standing .of','.prize','.slice','.who','footer'])await inView(card(q),'Portrait '+q)
   // The whole card fits: neither the page nor the dialog scrolls.
   assert(await page.evaluate(()=>{
     const d=document.querySelector('dialog'),s=document.scrollingElement
@@ -686,7 +817,15 @@ async function touch(){
     assert(await card(q).evaluate((e,[x,y])=>e.contains(document.elementFromPoint(x,y)),[box.x+box.width/2,box.y+box.height/2]),
       what+' is covered')
   }
-  const essentials=['.clock','.standing','.who .change','.again','.roam']
+  const essentials=['.clock','.standing','.standing .of','.who .change','.again','.roam']
+  // The outfit line, where there is room for it; the smallest frames leave it out.
+  async function prizeAt(at){
+    if(await card('.prize').isVisible()){
+      await seen('.prize',`${at} outfit line`)
+      log(at,'outfit line in view')
+    }else log(at,'outfit line left out')
+  }
+  await prizeAt('390x844')
   // Get Updates, in a build made with SIGNUP=on: under the buttons, always
   // open, and the field never takes the focus by itself.
   const form=await card('.news').count()>0
@@ -722,6 +861,7 @@ async function touch(){
       for(const q of essentials)await seen(q,`${at} card ${q}`)
       assert(await fits(),`The results card scrolls the page at ${at}`)
       await signupAt(at)
+      await prizeAt(at)
       await shot('touch-'+at+'-card')
     }
     await page.setViewportSize({width:390,height:844})
@@ -759,6 +899,7 @@ async function touch(){
     document.querySelector('article.race #race-name').hidden)
   await card('.trophy').tap()
   await card('.board li.own').first().waitFor()
+  assert.match(await card('.board .count').textContent(),/^Top \d+ of 17,573$/)
   for(const q of ['.board header','.count','.list','.list li.own','.rename'])await inView(card(q),'Portrait board '+q)
   await shot('touch-portrait-board')
   await page.setViewportSize({width:844,height:390})
@@ -771,6 +912,7 @@ async function touch(){
   await shot('touch-landscape-card')
   for(const q of essentials)await seen(q,'Landscape '+q)
   await signupAt('844x390')
+  await prizeAt('844x390')
   // Smaller phones on their side and small frames: the card and the board
   // still show what matters without scrolling the page.
   for(const [width,height] of [[740,360],[667,375],[568,320],[600,315],[393,206]]){
@@ -780,6 +922,8 @@ async function touch(){
     assert(await page.evaluate(()=>{const d=document.querySelector('dialog');return d.scrollHeight<=d.clientHeight+1}),
       `The results card scrolls the page at ${at}`)
     await signupAt(at)
+    await prizeAt(at)
+    await shot('touch-'+at+'-card')
     await card('.trophy').tap()
     await card('.board li.own').first().waitFor()
     for(const q of ['.back','.rename .change'])await inView(card(q),`${at} board ${q}`)
@@ -797,15 +941,11 @@ async function touch(){
   await frames(2)
   assert(apart(await inView(hud('.map'),'Free roam map'),button),'The map is under the pause button')
   assert.equal(await marks(),0,'A checkpoint on the free-roam map')
-  // Back on the summit, the line under the start reads the new record.
+  // Back on the summit: no record line, and no controls line on touch.
   await restart()
   await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
-  await page.locator('.ink-today').waitFor()
-  const best=await page.locator('.ink-today span, .ink-today b').allTextContents()
-  assert.equal(best[0],'Record')
-  assert.match(best[1],/^\d:[0-5]\d\.\d\d$/)
-  assert.equal(best[2],'Thumbs')
-  await inView(page.locator('.ink-today'),'The record')
+  assert.equal(await page.locator('.ink-today').count(),0)
+  assert(await page.locator('.play .cue').isHidden(),'The controls line shown on touch')
   await shot('touch-landscape-summit')
   if(form){
     // The pause menu's Get Updates: a join there shows on the list in
@@ -834,7 +974,7 @@ async function touch(){
 // A standard gamepad: the run goes on by itself, the letter wheel changes the name, then the board.
 async function gamepad(){
   const {db,sql}=database()
-  const game=await visit({env:{PLAY:db},init:()=>{
+  const game=await visit({env:{PLAY:db,live:240},init:()=>{
     const pad={index:0,connected:true,mapping:'standard',axes:[0,0,0,0],
       buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
     navigator.getGamepads=()=>[pad]
@@ -854,7 +994,12 @@ async function gamepad(){
   await page.evaluate(()=>window.plug())
   await press(RIGHT)
   await page.locator('.ink-controls.controller').waitFor()
+  // The count shows, and a pad never moves the focus onto it.
+  await page.locator('.ink-live.on').waitFor()
+  await press(A)
+  assert.notEqual(await page.evaluate(()=>document.activeElement?.className),'ink-live on')
   await run()
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.ink-live')).visibility==='hidden')
   await page.waitForTimeout(600)
   await card('.place.rank').waitFor()
   assert.equal(posts(calls,'/race/submit')[0].body.input,'gamepad')
@@ -882,8 +1027,77 @@ async function gamepad(){
   await press(B)
   await page.waitForFunction(()=>!document.querySelector('dialog').open)
   assert.equal((await game.peek()).race,'idle')
+  // The pause menu's Character entry opens its panel on the person playing.
+  // The D-pad moves across the people, down through the outfits and to the
+  // rope colors, A applies at once, a locked outfit stays as it was, and B
+  // goes back to the menu, then closes it.
+  const MENU=9
+  await press(MENU)
+  await page.waitForFunction(()=>document.querySelector('dialog').open)
+  const label=()=>page.evaluate(()=>document.activeElement?.textContent.trim()||'')
+  for(let i=0;i<16&&await label()!=='Character';i++)await press(RIGHT)
+  assert.equal(await label(),'Character','The D-pad should reach the Character entry')
+  await press(A)
+  await page.locator('article.panel .outfits').waitFor()
+  await page.waitForTimeout(400)
+  const focused=()=>page.evaluate(()=>{
+    const d=document.activeElement?.dataset||{}
+    return d.person||d.outfit||d.web||document.activeElement?.className
+  })
+  assert.equal(await focused(),'rook','The panel should open on the person playing')
+  // Another person, where this build has one: they arrive, then Rook again.
+  const say=()=>page.locator('.outfit-say').textContent()
+  const other=await page.evaluate(()=>document.querySelectorAll('[data-person]')[1]?.dataset.person)
+  if(other){
+    await press(RIGHT)
+    assert.equal(await focused(),other)
+    await press(A)
+    await page.waitForFunction(()=>/^Playing /.test(document.querySelector('.outfit-say').textContent),null,{timeout:60000})
+    assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('swing-character'))).person,other)
+    await press(LEFT)
+    await press(A)
+    assert.equal(await say(),'Playing Rook')
+    assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem('swing-character'))).person,undefined)
+  }
+  await press(DOWN)
+  assert.equal(await focused(),'dusk','Down from Rook should reach the outfit on the left')
+  await press(RIGHT)
+  assert.equal(await focused(),'tide')
+  await press(A)
+  const worn=()=>page.evaluate(()=>document.querySelector('[data-outfit][aria-pressed="true"]').dataset.outfit)
+  const stored=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('swing-character')))
+  assert.equal(await worn(),'tide')
+  assert.equal(await page.locator('.outfit-say').textContent(),'Wearing Tide')
+  assert.equal((await stored()).outfit,'tide')
+  assert.equal(await page.evaluate(()=>rook.outfit.id),'tide')
+  // The run just finished opened the outfit a finish asks for.
+  await press(DOWN)
+  assert.equal(await focused(),'ember')
+  assert.equal(await page.locator('[data-outfit="ember"]').getAttribute('aria-disabled'),null)
+  await press(RIGHT)
+  assert.equal(await focused(),'gold')
+  if(await page.locator('[data-outfit="gold"]').getAttribute('aria-disabled')==='true'){
+    await press(A)
+    assert.equal(await worn(),'tide','A locked outfit should change nothing')
+    assert.equal(await page.locator('.outfit-say').textContent(),'Gold · Finish under 1:30')
+  }
+  await press(DOWN)
+  assert.equal(await focused(),'violet')
+  await press(LEFT)
+  assert.equal(await focused(),'mint')
+  await press(A)
+  assert.equal(await page.locator('[data-web="mint"]').getAttribute('aria-pressed'),'true')
+  assert.equal(await page.locator('.outfit-say').textContent(),'Rope color: Mint')
+  assert.equal((await stored()).rope,'mint')
+  for(let i=0;i<4;i++)await press(UP)
+  assert.equal(await focused(),'back','Up from the people should reach Back')
+  await press(B)
+  await page.waitForFunction(()=>document.querySelector('article.panel').hidden&&document.querySelector('dialog').open)
+  assert.equal(await label(),'Character','B should return to the entry that opened the panel')
+  await press(B)
+  await page.waitForFunction(()=>!document.querySelector('dialog').open)
   await game.done()
-  log('Gamepad: sent by itself, letter wheel rename, board and B passed')
+  log('Gamepad: sent by itself, letter wheel rename, board, B and the Character panel passed')
 }
 
 // Nothing is sent while the run is flown. The finish asks for a ticket and
@@ -891,13 +1105,28 @@ async function gamepad(){
 async function quiet(){
   const {db,sql}=database()
   const game=await visit({env:{PLAY:db}})
-  const {page,run,card,calls}=game
+  const {page,run,card,calls,attempted,sentAttempts,hide}=game
   await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
+  await page.keyboard.press('Space')
   await game.leave()
   await game.rest(5)
   assert.equal(calls.filter(c=>c.method==='POST').length,0)
+  assert.equal(attempted.length,0,'An attempt record sent during the run')
+  // Out of sight mid-run: the attempt is recorded as hidden, by beacon. Back,
+  // and played on, the same attempt finishes and its record replaces the first.
+  await hide(true)
+  const hidden=await sentAttempts(1)
+  assert.deepEqual([hidden.status,hidden.type,hidden.body.end,hidden.body.splits.length,hidden.body.revision],
+    [204,'ping','hidden',0,1])
+  assert(hidden.body.elapsed_cs>=500,'Hidden after '+hidden.body.elapsed_cs)
+  await hide(false)
   await run()
   await card('.place.rank').waitFor()
+  const back=await sentAttempts(2)
+  assert.deepEqual([back.status,back.body.attempt,back.body.revision,back.body.end,back.body.breaks,back.body.splits.length],
+    [204,hidden.body.attempt,2,'finish',1,rings.length])
+  assert.deepEqual(sql.prepare('SELECT end_reason,rings,revision,breaks FROM race_attempts').all().map(r=>({...r})),
+    [{end_reason:'finish',rings:rings.length,revision:2,breaks:1}])
   assert.deepEqual(calls.filter(c=>c.method==='POST').map(c=>c.path),['/race/start','/race/submit'])
   const name=await card('.who b').textContent()
   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM race_times WHERE name=?").get(name).n,2)
@@ -907,7 +1136,253 @@ async function quiet(){
   log('Nothing sent during the run, then the finish is sent by itself')
 }
 
-const all={desktop,outage,local,touch,gamepad,quiet}
+// The count of who is playing: from 100 up, in full for a few seconds then
+// folded, opening the leaderboard, and clear of the rest of the HUD: the
+// top-right corner of a desktop, under the pause button on a touch screen,
+// with and without the link a frame such as the X card puts in the corner.
+const pill={
+  // Waits out the fade in or out, however slow the frames.
+  settled:(page,on)=>page.waitForFunction(on=>{
+    const node=document.querySelector('.ink-live'),style=node&&getComputedStyle(node)
+    return node?.classList.contains('on')===on&&(on?style.visibility==='visible'&&style.opacity==='1':style.visibility==='hidden')
+  },on,{timeout:30000}),
+  // Holds the pill in full or folded, for a layout check, once the game has
+  // folded it for good (it never touches the class again).
+  async hold(page,full){
+    await page.evaluate(full=>document.querySelector('.ink-live').classList.toggle('folded',!full),full)
+    await page.waitForFunction(full=>{
+      const word=document.querySelector('.ink-live .word'),w=word.getBoundingClientRect().width
+      return full?w>=word.scrollWidth-.5&&getComputedStyle(word).opacity==='1':w===0
+    },full)
+  },
+  // The link a framed page shows in its corner, as the page adds it.
+  frame:(page,on)=>page.evaluate(([on,html])=>{
+    document.getElementById('open-full')?.remove()
+    if(on)document.body.insertAdjacentHTML('afterbegin',html)
+  },[on,fullGame('http://localhost')]),
+  // Every visible box of `queries` apart from every visible box of `against`.
+  async apart(game,what,against,queries){
+    const boxes=async list=>{
+      const found=[]
+      for(const q of list)for(const node of await game.page.locator(q).all()){
+        if(!await node.isVisible())continue
+        const box=await node.boundingBox()
+        if(box&&box.width&&box.height)found.push([q,box])
+      }
+      return found
+    }
+    for(const [a,p] of await boxes(against))for(const [q,box] of await boxes(queries))
+      assert(game.apart(p,box),`${what}: ${a} overlaps ${q} ${JSON.stringify([p,box])}`)
+  },
+  hud:['.ink-route .watch .face','.ink-route .note','.ink-route .split','.ink-route .map','.ink-route .hint','.ink-route .tip .range',
+    '.ink-today','.ink-controls .cue','.ink-controls output','#open-full'],
+  thumbs:['.ink-controls .play .pause','.ink-controls [data-hold]','.ink-controls .stick'],
+  // The top row, which the first-visit line and the strip under it keep below.
+  top:['.ink-route .map','.ink-controls .play .pause','.ink-live .chip','#open-full'],
+  intro:['.ink-route .hint','.ink-controls .play .cue']
+}
+// Notes when the pill first shows, when it folds, when the first-visit line
+// goes and whether a number ever rolled.
+const watchPill=()=>{
+  window.seen={}
+  new MutationObserver(()=>{
+    const t=performance.now(),q=s=>document.querySelector(s)
+    if(!seen.on&&q('.ink-live.on'))seen.on=t
+    if(!seen.folded&&q('.ink-live.folded'))seen.folded=t
+    if(seen.hint&&!seen.hintGone&&!q('.ink-route .hint:not([hidden])'))seen.hintGone=t
+    if(!seen.hint&&q('.ink-route .hint:not([hidden])'))seen.hint=t
+    if(q('.ink-live .n b.out'))seen.rolled=true
+  }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']})
+}
+
+async function liveDesktop(){
+  const env={PLAY:database().db,live:187}
+  const game=await visit({env,size:[1280,720],init:watchPill})
+  const {page,asks,leave,rest,inView,card,shot}=game
+  const node=page.locator('.ink-live'),chip=page.locator('.ink-live .chip')
+  await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
+  await pill.settled(page,true)
+  // The dot, the number, the word, in the top-right corner, as a real button.
+  assert.equal(await page.locator('.ink-live .n b').textContent(),'187')
+  assert.equal(await page.locator('.ink-live .word').textContent(),'Playing')
+  assert.equal(await page.locator('.ink-live .word').evaluate(e=>getComputedStyle(e).textTransform),'uppercase')
+  assert.equal(await page.locator('.ink-live .dot').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(255, 77, 94)')
+  assert.equal(await page.locator('.ink-live .n').evaluate(e=>getComputedStyle(e).fontVariantNumeric),'tabular-nums')
+  assert.equal(await node.evaluate(e=>e.tagName),'BUTTON')
+  assert.equal(await node.getAttribute('aria-label'),'187 playing now, open leaderboard')
+  await shot('live-desktop-load')
+  const corner=await inView(chip,'Desktop count')
+  assert(corner.x+corner.width>1280-30&&corner.y<30,'The count is not in the corner: '+JSON.stringify(corner))
+  // A first visit: the first-visit line is up. Leaving the roof two seconds
+  // in takes it away, and the pill folds with it, before its four seconds.
+  await page.locator('.ink-route .hint').waitFor()
+  await page.waitForFunction(()=>performance.now()-seen.on>2000)
+  // (The still above can take its four seconds on a slow machine: then the
+  // fold is the timer's, and must not have come early.)
+  const early=await page.evaluate(()=>!seen.folded)
+  await leave()
+  await page.waitForFunction(()=>seen.folded&&seen.hintGone,null,{timeout:60000})
+  const {on,folded,hintGone}=await page.evaluate(()=>window.seen)
+  assert(folded-on>=2000,'Folded within two seconds')
+  if(early)assert(Math.abs(folded-hintGone)<100,`Folded ${Math.round(folded-hintGone)} ms from the first-visit line going`)
+  else assert(folded-on>=3900,`Folded ${Math.round(folded-on)} ms after showing`)
+  await page.waitForFunction(()=>document.querySelector('.ink-live .word').getBoundingClientRect().width===0)
+  // Folded to the dot and the number: the chip is no wider than they are
+  // with its padding.
+  const spare=await chip.evaluate(c=>c.getBoundingClientRect().width-c.querySelector('.n').getBoundingClientRect().width-c.querySelector('.dot').getBoundingClientRect().width)
+  assert(spare<45,`Not folded to the dot and the number: ${Math.round(spare)}px besides them`)
+  // During a run: clear of the clock, its note and the map, and the number
+  // rolls when it changes.
+  await rest(.3)
+  await page.locator('.ink-route .watch').waitFor()
+  env.live=203
+  await page.waitForFunction(()=>document.querySelector('.ink-live .n b:not(.out)')?.textContent==='203',null,{timeout:30000})
+  assert.equal(await page.evaluate(()=>window.seen.rolled),true,'The number changed without rolling')
+  assert.equal(await node.getAttribute('aria-label'),'203 playing now, open leaderboard')
+  for(const [w,h] of [[1280,720],[1150,700],[960,540],[520,640],[361,640],[340,600]]){
+    await page.setViewportSize({width:w,height:h})
+    await game.frames(3)
+    // A narrow window: the clock reaches the corner, and the pill gives way.
+    if(w<=360){
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('.ink-live')).visibility==='hidden')
+      continue
+    }
+    await inView(chip,`${w}x${h} count`)
+    await pill.apart(game,`${w}x${h} run`,['.ink-live .chip'],pill.hud)
+  }
+  await page.setViewportSize({width:1280,height:720})
+  await shot('live-desktop-run')
+  // Back on the summit (R), held in full: clear of everything there too.
+  await page.keyboard.press('r')
+  await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
+  await game.frames(3)
+  await pill.hold(page,true)
+  await pill.apart(game,'Desktop summit, in full',['.ink-live .chip'],pill.hud)
+  await shot('live-desktop-summit')
+  await pill.hold(page,false)
+  // A click opens the leaderboard, as Tab does, and Tab goes back to play;
+  // Enter on the focused button does the same.
+  await node.click()
+  await card('.board').waitFor()
+  assert.notEqual(await page.evaluate(()=>document.activeElement?.classList.contains('ink-live')),true)
+  await page.keyboard.press('Tab')
+  await page.waitForFunction(()=>!document.querySelector('dialog').open)
+  await pill.settled(page,true)
+  await node.focus()
+  await page.keyboard.press('Enter')
+  await card('.board').waitFor()
+  await page.keyboard.press('Tab')
+  await page.waitForFunction(()=>!document.querySelector('dialog').open)
+  // Under 100 it goes, back over it comes back, and it goes when it cannot be had.
+  env.live=99
+  await pill.settled(page,false)
+  env.live=1500
+  await pill.settled(page,true)
+  assert.equal(await page.locator('.ink-live .n b:not(.out)').textContent(),'1,500')
+  env.down=true
+  await pill.settled(page,false)
+  env.down=false
+  // The Worker's own count, on play counts with no one live: none shown.
+  env.live=undefined
+  const asked=asks.length
+  await page.waitForTimeout(11000)
+  assert(asks.slice(asked).some(c=>c.status===200))
+  assert(await node.isHidden())
+  await game.done()
+  log('Live count on a desktop: in the corner, folds with the first-visit line, rolls, opens the board, from 100 up')
+}
+
+async function liveTouch(){
+  const env={PLAY:database().db,live:18700}
+  const game=await visit({env,touch:true,size:[390,844],init:watchPill})
+  const {page,leave,rest,inView,card,shot}=game
+  const node=page.locator('.ink-live'),chip=page.locator('.ink-live .chip'),pause=page.locator('.ink-controls .play .pause')
+  await page.waitForFunction(()=>study.draw({steps:0,blind:true}).race==='ready')
+  await pill.settled(page,true)
+  await page.locator('.ink-route .hint').waitFor()
+  await shot('live-touch-load')
+  // In full for four seconds of drawn frames (more on a slow machine), the
+  // first-visit line up all the while.
+  await page.waitForFunction(()=>seen.folded,null,{timeout:120000})
+  const {on,folded,hintGone}=await page.evaluate(()=>window.seen)
+  assert(folded-on>=3900,`Folded ${Math.round(folded-on)} ms after showing`)
+  assert(!hintGone,'The first-visit line went before the fold')
+  await page.waitForFunction(()=>document.querySelector('.ink-live .word').getBoundingClientRect().width===0)
+  await shot('live-touch-folded')
+  // Under the pause button; in a short frame (a phone on its side, or the X
+  // card's own size), beside it on the left, where the jump button is not.
+  const under=async (what,beside)=>{
+    const p=await pause.boundingBox(),c=await inView(chip,what),b=await node.boundingBox()
+    assert(b.height>=44,`${what}: a ${b.height}px target`)
+    if(beside){
+      assert(c.x+c.width<=p.x&&p.x-(c.x+c.width)<16,`${what}: the count is not beside the pause button`)
+      assert(Math.abs(c.y+c.height/2-(p.y+p.height/2))<=2,`${what}: the count is not level with the pause button`)
+      return
+    }
+    assert(c.y>=p.y+p.height,`${what}: the count is not under the pause button`)
+    assert(Math.abs(c.x+c.width-(p.x+p.width))<=1.5,`${what}: the count is not right-aligned with the pause button`)
+    assert(c.y-(p.y+p.height)<16,`${what}: the count is far from the pause button`)
+  }
+  const sizes=[[320,568],[360,640],[390,844],[430,932],[844,390],[667,375]]
+  // On the summit, in full and folded, with and without the X card's link:
+  // clear of everything, and the first-visit line clear of the top row.
+  for(const framed of [false,true]){
+    await pill.frame(page,framed)
+    // Framed, also the X card's own size.
+    for(const [w,h] of framed?[...sizes,[393,206]]:sizes){
+      await page.setViewportSize({width:w,height:h})
+      await game.frames(3)
+      for(const full of [true,false]){
+        const what=`${w}x${h}${framed?' framed':''} summit ${full?'full':'folded'}`
+        await pill.hold(page,full)
+        await under(what,framed&&(h<=575&&w>=420||h<=300))
+        await pill.apart(game,what,['.ink-live .chip','.ink-live'],[...pill.hud,...pill.thumbs])
+        await pill.apart(game,what,pill.intro,pill.top)
+        if(!framed&&full&&(w===390||w===320))await shot(`live-touch-${w}-summit`)
+        if(!framed&&!full&&w===320)await shot('live-touch-320-folded')
+        if(framed&&w===393&&full)await shot('live-touch-xcard')
+      }
+    }
+  }
+  await pill.frame(page,false)
+  await page.setViewportSize({width:390,height:844})
+  // A tap opens the leaderboard; Tab goes back to play.
+  await node.tap()
+  await card('.board').waitFor()
+  await page.keyboard.press('Tab')
+  await page.waitForFunction(()=>!document.querySelector('dialog').open)
+  await pill.settled(page,true)
+  // During a run the pill is folded, clear of the clock and everything else.
+  await leave()
+  await rest(.3)
+  await page.locator('.ink-route .watch').waitFor()
+  for(const framed of [false,true]){
+    await pill.frame(page,framed)
+    for(const [w,h] of framed?[...sizes,[393,206]]:sizes){
+      await page.setViewportSize({width:w,height:h})
+      await game.frames(3)
+      const what=`${w}x${h}${framed?' framed':''} run`
+      assert(await node.evaluate(e=>e.classList.contains('folded')),what+': in full during a run')
+      // A narrow screen, or the X card's own size: the race clock and its
+      // notes reach the pill's place, and it gives way to them in a run.
+      if(w<=(framed?384:350)||framed&&h<=300){
+        await page.waitForFunction(()=>getComputedStyle(document.querySelector('.ink-live')).visibility==='hidden')
+        if(framed&&w===393)await shot('live-touch-xcard-run')
+        continue
+      }
+      assert(await node.evaluate(e=>getComputedStyle(e).visibility==='visible'),what+': hidden during a run')
+      await under(what,framed&&h<=575&&w>=420)
+      await pill.apart(game,what,['.ink-live .chip','.ink-live'],[...pill.hud,...pill.thumbs])
+      if(!framed&&w===390)await shot('live-touch-run')
+      if(!framed&&w===844)await shot('live-touch-landscape')
+    }
+  }
+  await game.done()
+  log('Live count on a touch screen: under the pause button, folds after four seconds, clear of the HUD at every size, framed or not')
+}
+
+// The count of who is playing goes with the desktop and touch runs.
+const all={desktop:async()=>{await desktop();await liveDesktop()},outage,local,touch:async()=>{await touch();await liveTouch()},gamepad,quiet}
 try{
   for(const name of only?only.split(','):Object.keys(all))await all[name]()
   log('Race checks passed')
