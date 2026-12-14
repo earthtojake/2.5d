@@ -205,11 +205,10 @@ export function leaderboard() {
   }
 
   async function rename(name) {
-    const r = saved()
-    if (!r) return {error:'name'}
-    const {status:code,data} = await call('/race/name',{v:1,id:r.id,name})
+    const id = saved()?.id || crypto.randomUUID()
+    const {status:code,data} = await call('/race/name',{v:1,id,name})
     if (code === 200 && data?.name) {
-      racer = {id:r.id,name:data.name}
+      racer = {id,name:data.name}
       write(racerKey,racer)
       // A run still waiting for the board goes under the new name.
       if (held?.wanted) held.wanted = data.name

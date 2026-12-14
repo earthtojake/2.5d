@@ -71,7 +71,8 @@ export const reasons = {
   long:'Use at most '+longest+' characters.',
   letters:'Use letters, digits, spaces, _ and - only.',
   link:'No links or handles. Try another name.',
-  blocked:'Pick another name.'
+  blocked:'Pick another name.',
+  taken:'That name already exists. Try another.'
 }
 
 // A name to accept as it stands, for a player who would rather not type.

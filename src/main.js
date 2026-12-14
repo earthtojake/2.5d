@@ -18,7 +18,8 @@ import {graphics} from './graphics.js'
 import {vitals} from './vitals.js'
 import {leaderboard} from './game/routes/board.js'
 import {racePanel} from './game/routes/panel.js'
-import {suggest} from './game/routes/names.js'
+import {suggest,check,tidy,reasons} from './game/routes/names.js'
+import {icon} from './game/input/ink.js'
 import * as trystero from 'trystero'
 import {roomCode,inviteUrl,roomFrom} from './net/room.js'
 import {createNet} from './net/net.js'
@@ -125,7 +126,9 @@ function realtime(ctx,game,keeper){
     multiRoom(){enter(mint())},
     multiCode(){enter(field?.value)},
     multiCopy(){copyInvite()},
-    multiLeave(){leaveRoom()}
+    multiLeave(){leaveRoom()},
+    multiName(){saveName(nameField?.value)},
+    multiRand(){randName()}
   })
   const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device})
   ui.menu.raceKeys=panel.navigate
@@ -141,18 +144,58 @@ function realtime(ctx,game,keeper){
     onLeave:drawMulti,
     onError:e=>{fault=String(e?.message??e).replace(/[<>&]/g,'').slice(0,80);drawMulti()}
   })
-  const guest=suggest()
-  const session=createSession({net,makeRig:rigMaker(ctx,keeper),name:()=>board.name||guest})
+  let guest=suggest()
+  const myName=()=>board.name||guest
+  const session=createSession({net,makeRig:rigMaker(ctx,keeper),name:myName})
   // My place goes out on a timer, not on frames: a menu, a slow frame or
   // a backgrounded tab must not mute me to the room. Eight a second, the
   // session's own throttle aside.
   setInterval(()=>session.send(game),80)
-  let field=null,invite=null,fault=null
+  let field=null,invite=null,nameField=null,fault=null,nameMsg=null,nameGood=false,nameBusy=false
   const panelHost=ui.menu.multiCard
   // A shared link lands in its room at once.
   const invited=roomFrom(location.href)
   if(invited)enter(invited)
   drawMulti()
+  async function saveName(raw){
+    if(nameBusy)return
+    const checked=check(raw)
+    if(checked.error){
+      nameGood=false
+      nameMsg=reasons[checked.error]||'Pick another name.'
+      drawMulti()
+      nameField?.focus()
+      return
+    }
+    if(!board.available){
+      guest=checked.name
+      nameGood=true
+      nameMsg='Saved'
+      drawMulti()
+      return
+    }
+    nameBusy=true
+    const res=await board.rename(checked.name)
+    nameBusy=false
+    if(res.name){
+      guest=res.name
+      nameGood=true
+      nameMsg='Saved'
+      drawMulti()
+      return
+    }
+    nameGood=false
+    nameMsg=res.reason==='taken'?reasons.taken
+      :res.error==='busy'?'Wait a moment before changing name.'
+      :reasons[res.reason]||'Could not save name.'
+    drawMulti()
+    nameField?.focus()
+  }
+  function randName(){
+    let next=suggest()
+    for(let i=0;i<6&&next===myName();i++)next=suggest()
+    saveName(next)
+  }
   function enter(typed){
     const code=roomCode(typed)
     if(!code){
@@ -189,6 +232,12 @@ function realtime(ctx,game,keeper){
     const link=net.where?inviteUrl(net.where,location.href):null
     panelHost.innerHTML=
       '<header><h2>Multiplayer</h2></header>'+
+      '<div class="pair">'+
+        `<input class="name-input" aria-label="Player name" placeholder="Your name" maxlength="12" autocomplete="off" spellcheck="false" value="${myName().replace(/&/g,'&amp;').replace(/"/g,'&quot;')}">`+
+        '<button class="save-btn" data-do="multiName" type="button">Save</button>'+
+        `<button class="rand-btn" data-do="multiRand" type="button" aria-label="Random name" title="Random name">${icon('reset')}</button>`+
+      '</div>'+
+      (nameMsg?`<p class="${nameGood?'name-ok':'fault'}">${nameMsg}</p>`:'')+
       (fault?`<p class="fault">${fault}</p>`:'')+
       `<p class="status">${head}</p>`+
       (net.where===null?
@@ -202,7 +251,12 @@ function realtime(ctx,game,keeper){
         :
         (link?`<div class="pair"><input readonly aria-label="Invite link" value="${link.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"><button data-do="multiCopy" type="button">Copy</button></div>`:'')+
         '<div class="pair"><button data-do="multiLeave" type="button">Leave</button></div>')
-    field=panelHost.querySelector('input:not([readonly])')
+    nameField=panelHost.querySelector('.name-input')
+    if(nameField){
+      nameField.oninput=()=>{nameField.value=tidy(nameField.value)}
+      nameField.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();saveName(nameField.value)}}
+    }
+    field=panelHost.querySelector('input:not([readonly]):not(.name-input)')
     if(field)field.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();enter(field.value)}}
     invite=panelHost.querySelector('input[readonly]')
   }

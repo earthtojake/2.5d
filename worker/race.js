@@ -247,8 +247,13 @@ async function rename(p,db,now,limiter){
   if(named.error)return json(422,{error:'name',reason:named.error})
   const player=await digest(p.id)
   if(limiter&&!(await limiter.limit({key:player})).success)return json(429,{error:'busy'})
-  const [bans,allowed]=await Promise.all([banned(db,...forms(named.name)),!named.reserved||owns(db,player,named.name)])
+  const [bans,allowed,taken]=await Promise.all([
+    banned(db,...forms(named.name)),
+    !named.reserved||owns(db,player,named.name),
+    db.prepare(`SELECT 1 FROM race_times WHERE ${same}=? AND player_id!=? LIMIT 1`).bind(plain(named.name),player).first()
+  ])
   if(!allowed||bans.results.length)return json(422,{error:'name',reason:'blocked'})
+  if(taken)return json(409,{error:'name',reason:'taken'})
   const seconds=Math.floor(now/1000)
   const result=await db.prepare('UPDATE race_times SET name=?,changed_at=? WHERE player_id=? AND changed_at<=?')
     .bind(named.name,seconds,player,seconds-pause).run()
