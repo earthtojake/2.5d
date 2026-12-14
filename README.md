@@ -44,7 +44,7 @@ Keyboard shortcuts:
 | F | Face the next checkpoint in a race (T works too) |
 | P or Esc | Pause |
 
-Sound and music are on from your first key or tap, and one **Sound** switch in the pause menu turns both off and on again; the browser remembers it. The pause menu offers each setting only where it does something; the controls themselves are on the strip shown at the start, a longer one on a wide desktop screen. In the pause menu, use the D-pad to move, A to select and B to resume. On a gamepad, View restarts on the summit, as R does. A gamepad that can rumble gives a short pulse on a catch, a corner, a launch, a hard landing and each checkpoint; **Vibration** in the pause menu, the same switch as on a phone, turns it off.
+Sound and music are on from your first key or tap, and one **Sound** switch in the pause menu turns both off and on again; the browser remembers it. The pause menu offers each setting only where it does something; on a keyboard or gamepad the controls themselves are on the strip shown at the start, a longer one on a wide desktop screen; a phone shows only its buttons. In the pause menu, use the D-pad to move, A to select and B to resume. On a gamepad, View restarts on the summit, as R does. A gamepad that can rumble gives a short pulse on a catch, a corner, a launch, a hard landing and each checkpoint; **Vibration** in the pause menu, the same switch as on a phone, turns it off.
 
 ### The race
 
@@ -112,11 +112,11 @@ npm test               # play-count unit tests, then browser checks on a test bu
 npm run test:footing   # movement and climbing against the real city geometry
 ```
 
-`npm test` runs the [play-count tests](test/activity.test.mjs) on Node's SQLite, builds `out/test` and drives it in headless Chromium through a temporary local Worker ([`test/browser.mjs`](test/browser.mjs)): delivery, keyboard, mouse, simulated touch in both orientations, the race, audio and the visual toggles. The leaderboard's own tests ([`test/race.test.mjs`](test/race.test.mjs)) run with the play-count tests. Screenshots go to `out/shots/`. Playwright's Chromium is used if installed (`npx playwright install chromium`); otherwise set `CHROME` to a Chromium executable. Software WebGL works but is slow, so allow several minutes.
+`npm test` runs the [play-count tests](test/activity.test.mjs) and the [race attempt tests](test/attempts.test.mjs) on Node's SQLite, builds `out/test` and drives it in headless Chromium through a temporary local Worker ([`test/browser.mjs`](test/browser.mjs)): delivery, keyboard, mouse, simulated touch in both orientations, the race, audio and the visual toggles. The leaderboard's own tests ([`test/race.test.mjs`](test/race.test.mjs)) run with the play-count tests. Screenshots go to `out/shots/`. Playwright's Chromium is used if installed (`npx playwright install chromium`); otherwise set `CHROME` to a Chromium executable. Software WebGL works but is slow, so allow several minutes.
 
 `npm run test:course` flies the race with two scripted pilots, a newcomer holding Swing and a practised one releasing on the upswing, zipping and swinging round corners, and fails if either cannot finish or the times drift out of range ([`test/course.mjs`](test/course.mjs)). Run it after moving a checkpoint or retuning the movement.
 
-`npm run test:race` builds `out/capture` and plays the race in a browser from the start to the leaderboard ([`test/race.mjs`](test/race.mjs)): a missed checkpoint, leaving the course, the run sent at the finish, the results card, names, play without a database, touch and gamepad.
+`npm run test:race` builds `out/capture` and plays the race in a browser from the start to the leaderboard ([`test/race.mjs`](test/race.mjs)): a missed checkpoint, leaving the course, the run sent at the finish, the record of each attempt, the results card, names, play without a database, touch and gamepad.
 
 `npm run test:offload` builds `out/capture` and builds the city three times: with some districts in Web Workers (the default), with every district on the main thread (`?workers=0`), and as a browser without `OffscreenCanvas` would. It fails unless all three send the same vertex, index and light buffers to WebGL and make the same collision shapes and the same scene, and the first two the same atlases ([`test/offload.mjs`](test/offload.mjs)). Run it after changing a district that builds in a worker ([`src/world/offloaded.js`](src/world/offloaded.js)).
 
@@ -139,12 +139,12 @@ Built with `SIGNUP=on`, the game shows a **Get Updates** form in the pause menu 
 
 ### Play counts
 
-The game can report anonymous session totals (active time, swings, jumps, distance and so on) to `/play` on first movement, every 30 seconds of play and when play stops. A random browser ID lasts 90 days, and the Worker hashes both IDs before storage. There are no positions, keystrokes or network addresses, and no read endpoint.
+The game can report anonymous session totals (active time, swings, jumps, distance and so on) to `/play` on first movement, every 30 seconds of play and when play stops. A random browser ID lasts 90 days, and the Worker hashes both IDs before storage. There are no positions, keystrokes or network addresses, and no read endpoint: the only figure read back is the race leaderboard's count of browsers that have started a race.
 
 Reporting is off unless you set it up:
 
 1. `npx wrangler d1 create swing-play`, then uncomment `d1_databases` in `wrangler.jsonc` and paste the database ID.
-2. `npx wrangler d1 execute swing-play --remote --file worker/play.sql`, and the same with `worker/vitals.sql`
+2. `npx wrangler d1 execute swing-play --remote --file worker/play.sql`, and the same with `worker/vitals.sql` and `worker/attempts.sql`
 3. Deploy with your site's origin: `PLAY_ORIGIN=https://your.domain npm run deploy`
 
 Rows older than 90 days are pruned as new sessions arrive.
@@ -157,13 +157,16 @@ Race starts, finishes and shares are counted with the other totals. A database m
 npx wrangler d1 execute swing-play --remote --command "ALTER TABLE play_sessions ADD COLUMN shares INTEGER NOT NULL DEFAULT 0"
 ```
 
+Each race attempt also leaves one record, sent to `/play/attempt` when it ends ([`attempts.js`](worker/attempts.js)). An attempt runs from the moment the clock starts to the finish, a restart (**R**, Restart, Retry), the race calling it off (too far from the next checkpoint, or too long without one), a minute with no input and no checkpoint, or the page being hidden or closed (sent as a beacon). The record holds the time at each checkpoint reached, in hundredths of a second from the start, how the attempt ended, the time on its clock then, how many times it was left and taken up again, how many rings it flew past outside the rim (a course of spheres has none), the course and movement versions, the input type, whether camera assist was on, the graphics tier, the attempt's number in the play session and whether the browser had finished the course before. An attempt left and taken up again keeps its ID, and its later record replaces the first. The IDs are hashed as for the play counts, with the attempt's own random ID, so an attempt joins its session. There are no positions, keystrokes or network addresses, nothing about the player's path between checkpoints, and no read endpoint. Records older than 90 days are pruned as new ones arrive. A database without the `race_attempts` table drops the records until `worker/attempts.sql` is applied.
+
 ### Race leaderboard
 
 With a database bound, every finished run goes on today's board and the all-time board from its results card, and the pause menu gains a **Leaderboard**. Without one, the leaderboard is hidden and best times stay in the browser.
 
 1. Bind the same D1 database as the play counts (step 1 above), then `npx wrangler d1 execute swing-play --remote --file worker/race.sql`
 2. Optional: uncomment `ratelimits` in `wrangler.jsonc` to limit writes per browser at the edge.
-3. Deploy. Board reads are cached at the edge for ten seconds, so a busy day doesn't reach the database on every view (the Cache API works on a custom domain, not on `workers.dev`).
+3. Optional: uncomment `triggers` in `wrangler.jsonc`. Every ten minutes the Worker counts the browsers whose play counts hold a race start and stores the number in `race_stats`, and the board shows it ("Top 50 of 17,573"). Counting reads every play session, so it runs on the schedule, never on a board read; a database made before `race_stats` needs `worker/race.sql` applied again (it only adds what is missing).
+4. Deploy. Board reads are cached at the edge for ten seconds, so a busy day doesn't reach the database on every view (the Cache API works on a custom domain, not on `workers.dev`).
 
 A database made before rows recorded the movement's version keeps working, and stores runs without it; to start recording it, add the column once, before you deploy (rows from before it read as empty, and were all set on 2.5):
 
@@ -173,9 +176,9 @@ npx wrangler d1 execute swing-play --remote --command "ALTER TABLE race_times AD
 
 To try it locally, `npm run preview -- --board` keeps a board in memory until the server stops.
 
-**What is stored.** One row per browser, per course version and per board: the player's name (one the game picked, until they change it), the time and its splits, the input type (keyboard, touch or gamepad), the version of the movement the time was set on and a hash of a random browser ID. The name is the only identifying thing stored. There are no accounts, network addresses or paths through the city. Nothing about a run leaves the browser until it is finished: the run and the name are sent from the results card, whatever the Stats setting. Daily boards older than five weeks are deleted as players arrive.
+**What is stored.** One row per browser, per course version and per board: the player's name (one the game picked, until they change it), the time and its splits, the input type (keyboard, touch or gamepad), the version of the movement the time was set on and a hash of a random browser ID. The name is the only identifying thing stored. There are no accounts, network addresses or paths through the city. Nothing about a run goes on a board until it is finished: the run and the name are sent from the results card. The anonymous record of each attempt is kept apart from the boards and holds no name (see [Play counts](#play-counts)). Daily boards older than five weeks are deleted as players arrive.
 
-**One row per name.** A board shows each name once: names that differ only in case, spaces, `_` or `-` are one name, so one player on two browsers, or two players who chose the same name, share a row. It holds the best visible time set under the name, the earlier one on a tie, spelled as that row is. A rank counts the names ahead, so the rank on the results card is the row's place on the board. Nothing is merged in the database: every browser keeps its own row, and hiding one leaves the name's other rows on the board. The board lists the top 50 and says how many names it holds in all ("Top 50 of 1,234"), counted the same way.
+**One row per name.** A board shows each name once: names that differ only in case, spaces, `_` or `-` are one name, so one player on two browsers, or two players who chose the same name, share a row. It holds the best visible time set under the name, the earlier one on a tie, spelled as that row is. A rank counts the names ahead, so the rank on the results card is the row's place on the board. Nothing is merged in the database: every browser keeps its own row, and hiding one leaves the name's other rows on the board. The board lists the top 50 and says how many players have started a race ("Top 50 of 17,573"), as does the results card beside the rank ("Out of 17,573"): browsers whose play counts hold a race start, recounted every ten minutes. Until a count is stored, the board says how many names it holds, counted the same way, and the card says nothing.
 
 **Checks.** The Worker trusts nothing the game says: names are 3 to 12 letters, digits, spaces, `_` or `-`, folded to ASCII, with no links and no word from a short list ([`words.js`](src/game/routes/words.js)), read through case, accents, repeated letters, digits and symbols for letters, v for u, separators and camelCase ([`names.js`](src/game/routes/names.js)). Slurs and words no real word or name contains are refused anywhere in a name, with a few real words and names that hold one spared; ordinary swear words are refused only as a word of their own, so Scunthorpe, Dickens and Nazir stay. The game runs the same check as the player types and asks for another name; a name the board refuses keeps the old one, and a run sent under a refused name waits to go under a new one. A run must pass every checkpoint in order, with no split and no total faster than the course allows and under an hour, and is accepted once, on a signed ticket the game asks for at the finish, and not within seconds of the browser's last entry. The run's own clock is what is checked, so a slow phone, a long wait on the summit or a run sent minutes after it ended all count. If the board can't be reached at the finish, the card keeps the run and the name, says so, and sends them when the board is back while the page is open. A new name moments after a run waits a few seconds for the board to take it.
 

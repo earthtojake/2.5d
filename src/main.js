@@ -10,12 +10,14 @@ import {cameraAssist} from './game/input/assist.js'
 import {haptics} from './game/input/haptics.js'
 import {study} from './study.js'
 import {playStats} from './game/stats.js'
+import {raceAttempts} from './game/attempts.js'
+import {savedBest} from './game/routes.js'
+import {version as course,physics} from './game/routes/course.js'
 import {perf} from './perf.js'
 import {graphics} from './graphics.js'
 import {vitals} from './vitals.js'
 import {leaderboard} from './game/routes/board.js'
 import {racePanel} from './game/routes/panel.js'
-import {summitLine} from './game/routes/today.js'
 import * as trystero from 'trystero'
 import {roomCode,inviteUrl,roomFrom} from './net/room.js'
 import {createNet} from './net/net.js'
@@ -72,9 +74,11 @@ function realtime(ctx,game,keeper){
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
   const stats=playStats()
   const {state,race}=game
+  // One record per race attempt, beside the play counts and under their switch.
+  const attempts=raceAttempts(stats,race,()=>({course,physics,input:ui.device,
+    assist:assist.on&&ui.device==='touch',tier:low?'low':'high',veteran:!!savedBest()}))
   // A finished run goes on the board from its results card.
   const board=leaderboard()
-  const today=summitLine(board)
   let card=0,tabbed=false
   const ui=controls(canvas,{
     sound,
@@ -115,7 +119,7 @@ function realtime(ctx,game,keeper){
     face(){if(!state.paused)game.lens.face()},
     // R always goes back to the summit. During a run or on its results
     // card that clears the race too, for a clean retry from the start.
-    reset(){stats?.reset();game.summit();resume()},
+    reset(){heard();attempts?.restart();stats?.reset();game.summit();resume()},
     // Multiplayer: one room per invite, a body for each player in it.
     multiRoom(){enter(mint())},
     multiCode(){enter(field?.value)},
@@ -210,6 +214,19 @@ function realtime(ctx,game,keeper){
     resize=refresh=false
   }
 
+  // What the race has said since the last frame.
+  function heard(){
+    for(let news;(news=race.poll());){
+      attempts?.heard(news)
+      if(news.type==='start')card=0
+      else if(news.type==='pass'){
+        sound.effect((bell,out)=>chime(bell,out,news.index,news.last))
+        ui.rumble?.(news.last?.55:.2,news.last?.85:.5,news.last?140:65)
+      }
+      else if(news.type==='finish')card=game.t+.2
+    }
+  }
+
   function resume(){
     tabbed=false
     ui.reset()
@@ -264,6 +281,7 @@ function realtime(ctx,game,keeper){
       game.step(input,ui.look(beat))
       ui.feel?.(game.motor.action)
       stats?.step(input,ui.device,game.motor.action,game.challengeOn,game.finished,beat,clock)
+      attempts?.step(!!(input.x||input.y||input.jump||input.grip||input.dive),beat)
       pending-=beat
       n++
       if(sound.enabled)sound.update(game.listen())
@@ -275,14 +293,7 @@ function realtime(ctx,game,keeper){
       stats?.painted()
       lastStep=now
     }
-    for(let news;(news=race.poll());){
-      if(news.type==='start')card=0
-      else if(news.type==='pass'){
-        sound.effect((bell,out)=>chime(bell,out,news.index,news.last))
-        ui.rumble?.(news.last?.55:.2,news.last?.85:.5,news.last?140:65)
-      }
-      else if(news.type==='finish')card=game.t+.2
-    }
+    heard()
     // The card comes up as the finish is crossed, once its flash has cleared.
     if(card&&!state.paused&&game.t>=card){
       card=0
@@ -302,7 +313,6 @@ function realtime(ctx,game,keeper){
     ctx.peers=session.paint(game)
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
-    today.show(race.ready&&!state.paused&&!ui.hide)
     frame.render=perf.now()-drawing
     if(n){
       // The governor sees the wall time between drawn frames and how much
