@@ -134,20 +134,25 @@
 }
 .ink-controls .rim {position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 .ink-controls .play button svg:last-child {width:53%;height:53%}
-.ink-controls .play .pause {
+.ink-controls .play .pause,
+.ink-controls .play .skip {
   top:calc(var(--top) + 12px);
-  right:calc(var(--right) + 14px);
   width:46px;
   height:46px;
   opacity:.65;
 }
-.ink-controls:not(.touch) .pause {opacity:0}
+.ink-controls .play .pause {right:calc(var(--right) + 14px)}
+.ink-controls .play .skip {right:calc(var(--right) + 70px)}
+.ink-controls:not(.touch) :is(.pause,.skip) {opacity:0}
+.ink-controls:not(.touch) .skip {display:none}
 /* In a frame, the page's link to the full game (src/card.js) holds the
    top-right corner: pause moves below it, or beside it on a narrow card,
    where the link shows its icon alone. */
-body:has(>#open-full) .ink-controls .play .pause {top:calc(var(--top) + 50px)}
+body:has(>#open-full) .ink-controls .play :is(.pause,.skip) {top:calc(var(--top) + 50px)}
 @media (max-width:419px) {
-  body:has(>#open-full) .ink-controls .play .pause {top:calc(var(--top) + 8px);right:calc(var(--right) + 48px);width:40px;height:40px}
+  body:has(>#open-full) .ink-controls .play :is(.pause,.skip) {top:calc(var(--top) + 8px);width:40px;height:40px}
+  body:has(>#open-full) .ink-controls .play .pause {right:calc(var(--right) + 48px)}
+  body:has(>#open-full) .ink-controls .play .skip {right:calc(var(--right) + 96px)}
 }
 .ink-controls .play button:focus-visible {opacity:1}
 @media (hover:hover) {

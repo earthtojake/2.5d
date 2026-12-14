@@ -215,7 +215,7 @@ function realtime(ctx,game){
     if(!n&&!refresh&&!resize)return
     if(resize)fit()
     refresh=false
-    ui.sync({sound:sound.on,boundary:game.motor.action.boundary})
+    ui.sync({sound:sound.on,boundary:game.motor.action.boundary,ready:race.ready})
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
     today.show(race.ready&&!state.paused&&!ui.hide)

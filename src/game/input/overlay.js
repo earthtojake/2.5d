@@ -26,6 +26,7 @@ function markup(options) {
         <div class="gamepad">
           <span>${key('A')} Jump</span>
           <span>${key('RT')} Hold to swing</span>
+          <span class="roomy">${key('Y')} Skip course</span>
           <span class="menu-key">${key('Menu')} <i>for</i> Restart</span>
         </div>
       </div>
@@ -33,6 +34,7 @@ function markup(options) {
         <div class="stick" aria-hidden="true">${ring}<i></i></div>
         ${touch('jump','Jump')}${touch('dive','Dive')}${touch('grip','Hold and drag to swing')}
       </div>
+      <button class="skip" type="button" data-do="skip" aria-label="Skip course" hidden>${ring}${icon('skip')}</button>
       <button class="pause" type="button" data-do="togglePause" aria-label="Pause"
               aria-keyshortcuts="P Escape" aria-haspopup="dialog">${ring}${icon('pause')}</button>
       <output></output>
@@ -60,7 +62,7 @@ export function overlay(on, state, invoke, canPulse=false) {
   root.innerHTML = markup({signup:__SIGNUP__, state:looks(), device, mode:initial})
   const get = query => root.querySelector(query)
   const menu = get('dialog'), pad = get('.pad'), cue = get('.cue')
-  const output = get('output'), base = get('.stick'), knob = get('.stick i')
+  const output = get('output'), base = get('.stick'), knob = get('.stick i'), skipButton = get('.play .skip')
   const swing = get('[data-hold="grip"] svg:last-child')
   const settings = get('.settings'), full = get('.settings [data-do="fullscreen"]')
   const switches = SETTINGS.map(entry=>[entry,get('.settings [data-do="'+entry.do+'"]')])
@@ -186,6 +188,7 @@ export function overlay(on, state, invoke, canPulse=false) {
   })
   function update() {
     get('.play').hidden = state.hide || state.paused
+    skipButton.hidden = !state.ready
     if (summit !== state.summit) {
       summit = state.summit
       if (summit && !shown && !state.hide && !state.paused) {
