@@ -64,3 +64,21 @@ test('the map in free roam keeps the plan, the player and north, and no checkpoi
   delete globalThis.document
   delete globalThis.devicePixelRatio
 })
+
+test('the map shows the others in the room in their own colours',async ()=>{
+  const {PerspectiveCamera,Vector3}=await import('three')
+  const {minimap}=await import('../src/game/routes/minimap.js')
+  const camera=new PerspectiveCamera()
+  camera.position.set(0,50,0)
+  camera.lookAt(0,50,-10)
+  camera.updateMatrixWorld()
+  const motor={position:new Vector3(0,50,0)}
+  // A player of the room, near, in a colour of its own. No race: the map
+  // is the free-roam plan, and the dot still stands on it.
+  const run={state:'idle',mark:0,motor,course:[],peers:[{x:10,z:-60,color:'#ffd166'}]}
+  const fills=page()
+  minimap({append(){}},new Float32Array(),null).draw(run,camera,0,false)
+  assert.deepEqual(fills,['#2e2c3a','#ffd166','#ff7a4a','#ffedcf'])
+  delete globalThis.document
+  delete globalThis.devicePixelRatio
+})
