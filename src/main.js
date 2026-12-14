@@ -25,6 +25,7 @@ import {roomCode,inviteUrl,roomFrom} from './net/room.js'
 import {createNet} from './net/net.js'
 import {createSession} from './net/session.js'
 import {keeperOf,rigMaker} from './net/rig.js'
+import {createVoice} from './net/voice.js'
 
 const canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -128,7 +129,8 @@ function realtime(ctx,game,keeper){
     multiCopy(){copyInvite()},
     multiLeave(){leaveRoom()},
     multiName(){saveName(nameField?.value)},
-    multiRand(){randName()}
+    multiRand(){randName()},
+    mute(){voice.toggle()}
   })
   const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device})
   ui.menu.raceKeys=panel.navigate
@@ -140,10 +142,12 @@ function realtime(ctx,game,keeper){
   const net=createNet({
     trystero,
     config:{appId:'earthtojake-swing',identity:()=>trystero.createUserIdentity()},
-    onJoin:drawMulti,
-    onLeave:drawMulti,
+    onJoin:()=>{refresh=true;drawMulti()},
+    onLeave:id=>{voice.detach(id);drawMulti()},
+    onStream:(stream,id)=>voice.attach(stream,id),
     onError:e=>{fault=String(e?.message??e).replace(/[<>&]/g,'').slice(0,80);drawMulti()}
   })
+  const voice=createVoice({net,onChange:drawMulti})
   let guest=suggest()
   const myName=()=>board.name||guest
   const session=createSession({net,makeRig:rigMaker(ctx,keeper),name:myName})
@@ -209,6 +213,7 @@ function realtime(ctx,game,keeper){
   }
   function leaveRoom(){
     fault=null
+    voice.stop()
     net.leave()
     drawMulti()
   }
@@ -238,6 +243,7 @@ function realtime(ctx,game,keeper){
         `<button class="rand-btn" data-do="multiRand" type="button" aria-label="Random name" title="Random name">${icon('reset')}</button>`+
       '</div>'+
       (nameMsg?`<p class="${nameGood?'name-ok':'fault'}">${nameMsg}</p>`:'')+
+      (voice.error?`<p class="fault">${voice.error}</p>`:'')+
       (fault?`<p class="fault">${fault}</p>`:'')+
       `<p class="status">${head}</p>`+
       (net.where===null?
@@ -250,7 +256,12 @@ function realtime(ctx,game,keeper){
         '</div>'
         :
         (link?`<div class="pair"><input readonly aria-label="Invite link" value="${link.replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"><button data-do="multiCopy" type="button">Copy</button></div>`:'')+
-        '<div class="pair"><button data-do="multiLeave" type="button">Leave</button></div>')
+        '<div class="pair"><button data-do="multiLeave" type="button">Leave</button></div>')+
+      `<div class="settings mic-row" role="group" aria-label="Voice chat">`+
+        `<button data-do="mute" type="button" class="switch" aria-pressed="${voice.on}" aria-label="${voice.on?'Mute microphone':'Unmute microphone'}" aria-keyshortcuts="M">`+
+          `${icon(voice.on?'mic':'micOff')}<span>Mic</span><b>${voice.on?'On':'Muted'}</b><kbd>M</kbd>`+
+        `</button>`+
+      `</div>`
     nameField=panelHost.querySelector('.name-input')
     if(nameField){
       nameField.oninput=()=>{nameField.value=tidy(nameField.value)}
@@ -313,7 +324,7 @@ function realtime(ctx,game,keeper){
     now=Math.max(now,prev)
     const elapsed=(now-prev)*.001
     prev=now
-    if((state.paused||!elapsed)&&!refresh&&!resize)return
+    if((state.paused&&net.where===null||!elapsed)&&!refresh&&!resize)return
     if(!state.paused)pending+=Math.min(elapsed,12*beat)
     // Rounded timestamps can alternate missed and double ticks at 60 Hz.
     // Within 1 ms of a tick, favour a regular cadence and carry the error.
@@ -360,7 +371,7 @@ function realtime(ctx,game,keeper){
         sync()
       }
     }
-    if(!n&&!refresh&&!resize)return
+    if(!n&&!refresh&&!resize&&!(state.paused&&net.where!==null))return
     if(resize)fit()
     refresh=false
     ui.sync({sound:sound.on,boundary:game.motor.action.boundary})

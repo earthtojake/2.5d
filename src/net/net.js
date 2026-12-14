@@ -8,9 +8,9 @@ import {sanitize, peerState} from './state.js'
 export function createNet({
   trystero, config, delay,
   now = () => performance.now(),
-  onJoin, onLeave, onError
+  onJoin, onLeave, onError, onStream
 } = {}) {
-  let room = null, action = null, selfId = null, joined = null
+  let room = null, action = null, selfId = null, joined = null, localStream = null
   const roster = new Set()          // the other players, by user id
   const states = new Map()          // user id -> peerState history
 
@@ -59,6 +59,12 @@ export function createNet({
         onLeave?.(userId)
       })
 
+      here.onPeerStream?.((stream, info) => {
+        if (here !== room || info?.userId === selfId) return
+        onStream?.(stream, info?.userId)
+      })
+      if (localStream) Promise.resolve(here.addStream?.(localStream)).catch(() => {})
+
       here.onError?.(err => { if (here === room) onError?.(err) })
       here.getSelf?.()
         .then(info => { if (here === room) selfId = info.userId })
@@ -99,6 +105,14 @@ export function createNet({
     // The room this net is in, or null when it is out of one.
     get where() {
       return joined
+    },
+
+    setStream(stream) {
+      const prev = localStream
+      localStream = stream || null
+      if (!room) return
+      if (prev && prev !== localStream) Promise.resolve(room.removeStream?.(prev)).catch(() => {})
+      if (localStream && prev !== localStream) Promise.resolve(room.addStream?.(localStream)).catch(() => {})
     },
 
     async leave() {

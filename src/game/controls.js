@@ -4,7 +4,7 @@ import { gamepad } from './input/gamepad.js'
 
 const shortcuts = {
   KeyP:'togglePause', Escape:'togglePause', Slash:'togglePause',
-  KeyR:'reset', KeyV:'reset', KeyF:'face', KeyT:'face', KeyH:'hide'
+  KeyR:'reset', KeyV:'reset', KeyF:'face', KeyT:'face', KeyM:'mute', KeyH:'hide'
 }
 const actions = {
   KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive'

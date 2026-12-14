@@ -40,10 +40,14 @@ export function peerState({delay = 120} = {}) {
       held.push({state, at})
       if (held.length > 8) held.shift()
     },
-    // Nothing to show until the render clock has caught the first message.
+    // Nothing to show until a message arrives. With one message in hand, show
+    // it at once so a newly joined peer appears immediately; once a second
+    // arrives, interpolate behind the render delay.
     sample(now) {
+      if (!held.length) return null
+      if (held.length === 1) return {...held[0].state}
       const at = now - delay
-      if (!held.length || at < held[0].at) return null
+      if (at < held[0].at) return null
       let i = held.length - 1
       while (i > 0 && held[i].at > at) i--
       const a = held[i].state, next = held[i+1]
