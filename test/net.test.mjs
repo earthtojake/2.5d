@@ -249,6 +249,17 @@ test('net: leaving the room stops the sending',async()=>{
   assert.equal(net.count, 0)
 })
 
+test('net: it remembers which room it is in',async()=>{
+  const {net} = wired()
+  assert.equal(net.where, null)
+  net.join('AB12')
+  assert.equal(net.where, 'AB12')
+  await net.leave()
+  assert.equal(net.where, null)
+  net.join()                      // the public lobby
+  assert.equal(net.where, LOBBY)
+})
+
 test('net: a room error reaches the game',()=>{
   const {net, trystero, seen} = wired()
   net.join('R')
