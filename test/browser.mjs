@@ -273,16 +273,16 @@ async function trial(page){
   log('Start ring, two rings by keyboard, timer, pause and restart passed')
 }
 
-// Link previews read the static HTML only: a large image for the main page,
-// and for /x a card that plays the game in a frame on X. Framed, that page
-// waits for a tap before loading the game.
+// Link previews read the static HTML only: a large image, and on X a card
+// that plays the game in a frame. Framed, the page waits for a tap before
+// loading the game.
 async function checkShare(){
   const page=await browser.newPage({viewport:{width:600,height:315},serviceWorkers:'block'})
   try{
     const metas=async path=>{
       const response=await page.request.get(new URL(path,root).href,{maxRedirects:0})
       assert.equal(response.status(),200,path)
-      // Both pages may be framed, by themselves and by X.
+      // The page may be framed, by itself and by X.
       assert.equal(response.headers()['x-frame-options'],undefined,path)
       assert.match(response.headers()['content-security-policy'],/^frame-ancestors 'self' https:\/\/x\.com /,path)
       const html=await response.text(),tags={}
@@ -291,27 +291,28 @@ async function checkShare(){
       assert.match(html,/<title>swing city<\/title>/,path)
       return tags
     }
-    const home=await metas('/'),card=await metas('/x')
-    const origin=new URL(home['og:url']).origin
+    const tags=await metas('/')
+    const origin=new URL(tags['og:url']).origin
     assert.match(origin,/^https:\/\/[^/]+$/,'Share origin '+origin)
-    for(const [path,tags] of [['/',home],['/x',card]]){
-      for(const key of ['description','og:title','og:description','og:type','og:image:alt','twitter:title',
-        'twitter:description','twitter:image:alt'])assert(tags[key],path+' '+key)
-      assert.equal(tags['og:title'],'swing city')
-      assert.equal(tags['og:type'],'website')
-      assert.equal(tags['og:image:width'],'1200')
-      assert.equal(tags['og:image:height'],'630')
-      assert.equal(tags.canonical,origin+path)
-      assert.equal(tags['og:url'],origin+path)
-      for(const key of ['og:image','twitter:image'])assert.match(tags[key],new RegExp('^'+origin+'/share\\.jpg(\\?v=\\w+)?$'),key)
-      assert.equal(tags['twitter:creator'],tags['twitter:site'])
-    }
-    assert.equal(home['twitter:card'],'summary_large_image')
-    assert(!Object.keys(home).some(key=>key.startsWith('twitter:player')),'Player tags on the main page')
-    assert.equal(card['twitter:card'],'player')
-    assert.match(card['twitter:site'],/^@\w+$/,'X requires twitter:site on a player card')
-    assert.equal(card['twitter:player'],origin+'/x')
-    assert.deepEqual([card['twitter:player:width'],card['twitter:player:height']],['1200','630'])
+    for(const key of ['description','og:title','og:description','og:type','og:image:alt','twitter:title',
+      'twitter:description','twitter:image:alt'])assert(tags[key],key)
+    assert.equal(tags['og:title'],'swing city')
+    assert.equal(tags['og:type'],'website')
+    assert.equal(tags['og:image:width'],'1200')
+    assert.equal(tags['og:image:height'],'630')
+    assert.equal(tags.canonical,origin+'/')
+    assert.equal(tags['og:url'],origin+'/')
+    for(const key of ['og:image','twitter:image'])assert.match(tags[key],new RegExp('^'+origin+'/share\\.jpg(\\?v=\\w+)?$'),key)
+    assert.equal(tags['twitter:creator'],tags['twitter:site'])
+    assert.equal(tags['twitter:card'],'player')
+    assert.match(tags['twitter:site'],/^@\w+$/,'X requires twitter:site on a player card')
+    assert.equal(tags['twitter:player'],origin+'/')
+    assert.deepEqual([tags['twitter:player:width'],tags['twitter:player:height']],['1200','630'])
+    // The card's old address moves to the page, and may be framed on the way.
+    const old=await page.request.get(new URL('/x?ref=1',root).href,{maxRedirects:0})
+    assert.equal(old.status(),301)
+    assert.equal(old.headers().location,new URL('/?ref=1',root).href)
+    assert.equal(old.headers()['x-frame-options'],undefined)
     // The image the tags name is served here, at its real size.
     const image=await page.request.get(new URL('/share.jpg',root).href)
     assert.equal(image.headers()['content-type'],'image/jpeg')
@@ -337,19 +338,19 @@ async function checkShare(){
     assert.deepEqual([0,1,2].map(i=>ico[6+16*i]),[16,32,48])
     assert.equal(ico.readUInt16LE(4),3)
 
-    // Framed, as in a post on X, the card page shows the poster and loads
+    // Framed, as in a post on X, the page shows the poster and loads
     // nothing heavy until the tap. The stand-in parent is on the same origin,
     // which the page's frame-ancestors allows.
     const requests=[]
     page.on('request',r=>requests.push(pathOf(r)))
     const parent=new URL('/frame-parent',root).href
     await page.route(parent,route=>route.fulfill({contentType:'text/html',
-      body:'<!doctype html><style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><iframe src="/x"></iframe>'}))
+      body:'<!doctype html><style>body{margin:0}iframe{border:0;width:100vw;height:100vh}</style><iframe src="/"></iframe>'}))
     await page.goto(parent)
     const frame=page.frameLocator('iframe')
     await frame.locator('#poster').waitFor()
     await page.waitForTimeout(500)
-    assert(requests.includes('/x'),'The frame did not load the page')
+    assert(requests.includes('/'),'The frame did not load the page')
     assert.deepEqual(requests.filter(p=>p.startsWith('/scene/')||p.endsWith('.js')||p.endsWith('.mp3')),[],
       'Loaded before the tap')
     const script=page.waitForRequest(r=>/^\/assets\/index-[\w-]+\.js$/.test(pathOf(r)))
