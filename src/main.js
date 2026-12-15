@@ -198,7 +198,8 @@ function realtime(ctx,game,wardrobe){
   if(!proof)remember()
 
   let prev=performance.now(),lastStep=prev,pending=0,refresh=false,resize=false,moved=false
-  const pace=gfx.pace(ctx.renderer,()=>{resize=true})
+  // A streamed city is arriving while it has tiles or layers on their way in.
+  const pace=gfx.pace(ctx.renderer,()=>{resize=true},()=>ctx.island?.pending>0)
 
   function fit(){
     const {clientWidth:w,clientHeight:h}=canvas
