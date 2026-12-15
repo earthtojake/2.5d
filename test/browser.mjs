@@ -19,7 +19,7 @@ if(help||positionals.length>1||touch&&minimal||local&&(edge||positionals.length)
 Default: http://127.0.0.1:4173/ serving out/build. Start npm run preview first.
 --local    Serve out/test on a temporary loopback port. Used by npm test.
 --edge     Check a deployment of out/edge, with Cloudflare Web Analytics enabled.
---minimal  One visit with keyboard gameplay, pause and reset. Skips the touch visit.
+--minimal  One visit with keyboard gameplay, pause and reset. Skips the touch visits.
 --touch    One visit with portrait and landscape touch controls.
 Set CHROME to override Chromium. Screenshots go to out/shots/.`)
   process.exit(help?0:1)
@@ -776,9 +776,14 @@ async function mobile(page){
 
 // A first visit opens Manhattan on its summit and keeps it as the browser's
 // city; the next visit opens it again from that. Runs before the Sunset City
-// visits, whose release check counts what it fetched.
-async function manhattan(){
-  const page=await browser.newPage({viewport:{width:720,height:450},serviceWorkers:'block'})
+// visits, whose release check counts what it fetched. A phone opens it too:
+// its card takes the island its own way, a batch at a time, and must report
+// no error from it (screen), on arrival and after a while of play.
+async function manhattan(touch=false){
+  const page=await browser.newPage({
+    viewport:touch?{width:390,height:844}:{width:720,height:450},
+    hasTouch:touch,isMobile:touch,serviceWorkers:'block'
+  })
   page.setDefaultTimeout(120000)
   const errors=[]
   const fail=problem=>{errors.push(problem);console.error(problem)}
@@ -798,7 +803,7 @@ async function manhattan(){
   })
   await page.addInitScript(observe)
   try{
-    for(const visit of ['first','stored']){
+    for(const visit of touch?['first']:['first','stored']){
       assert.equal(await page.evaluate(()=>localStorage.getItem('swing-map')).catch(()=>null),visit==='first'?null:'manhattan')
       assert((await nav.goto(root.href)).ok())
       await page.waitForFunction(()=>document.querySelector('#dawn.ready,#dawn.error'))
@@ -809,6 +814,14 @@ async function manhattan(){
       assert(summit[1]>island.y-1&&Math.hypot(summit[0]-island.x,summit[2]-island.z)<9,
         'Expected the '+visit+' view on Manhattan\'s summit, got '+summit)
       assert.equal(await page.evaluate(()=>localStorage.getItem('swing-map')),'manhattan')
+    }
+    if(touch){
+      await screen(page,'manhattan-touch')
+      await page.waitForTimeout(5000)
+      await screen(page)
+      assert.deepEqual(errors,[])
+      log('Manhattan touch visit passed')
+      return
     }
     await screen(page,'manhattan')
     assert.deepEqual(errors,[])
@@ -827,6 +840,7 @@ try{
   }
   await checkShare()
   await manhattan()
+  if(!minimal)await manhattan(true)
   if(!touch)await visit(false)
   if(!minimal)await visit(true)
 }finally{
