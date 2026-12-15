@@ -29,8 +29,11 @@ function shoe(pitch,bend) {
 const leg = (side,o={}) => ({x:side*.12, z:0, lift:0, yaw:side*.16, pitch:0, bend:0, knee:.17, ...o})
 // twist turns the forearm and hand about the forearm (palm down to palm in);
 // thumb, when given, sets the thumb's curl apart from the fist; shrug lifts
-// the shoulder.
-const arm = (o={}) => ({up:-.15, out:.33, cross:.17, elbow:.36, wrist:0, fist:.25, point:0, twist:0, thumb:null, shrug:0, ...o})
+// the shoulder. roll turns the forearm and hand about the forearm's own line,
+// as a wrist turns palm down to palm up, without moving the hand: twist
+// turns about the bind pose's upright, which also swings the forearm.
+// straight locks the hand in line with the forearm, as a fist that hits.
+const arm = (o={}) => ({up:-.15, out:.33, cross:.17, elbow:.36, wrist:0, fist:.25, point:0, twist:0, thumb:null, shrug:0, roll:0, straight:0, ...o})
 
 function stand() {
   return {
@@ -206,10 +209,13 @@ const POSES = {
   // wrists high for the two lobes, the fingers bent down to meet over the
   // crown for the dip between them.
   heart:{up:2.5,out:.01,cross:-1.32,elbow:2.02,wrist:2,twist:1.82,fist:.35,point:.65,thumb:.65,shrug:.45},
-  guard:{up:.6,out:1.07,cross:1.5,elbow:1.7,wrist:.02,twist:-1.87,fist:1},
-  guardL:{up:1.02,out:.11,cross:.07,elbow:2.82,wrist:-.09,twist:1.83,fist:1},
-  punchR:{up:2.92,out:1.47,cross:1.52,elbow:-.87,wrist:.39,twist:.23,fist:1},
-  punchL:{up:2.86,out:1.37,cross:1.2,elbow:.51,wrist:.45,twist:1.05,fist:1}
+  // Fists straight on the forearm, knuckles up in the guard and palm down at
+  // the end of a punch; the rolls on one arm stay close so the blend between
+  // guard and punch turns the fist the short way.
+  guard:{up:.6,out:1.07,cross:1.5,elbow:1.7,wrist:.02,twist:-1.87,fist:1,straight:1,roll:1.26},
+  guardL:{up:1.02,out:.11,cross:.07,elbow:2.82,wrist:-.09,twist:1.83,fist:1,straight:1,roll:2.71},
+  punchR:{up:2.92,out:1.47,cross:1.52,elbow:-.87,wrist:.39,twist:.23,fist:1,straight:1,roll:1.81},
+  punchL:{up:2.86,out:1.37,cross:1.2,elbow:.51,wrist:.45,twist:1.05,fist:1,straight:1,roll:3.29}
 }
 
 // A wave hello: the right arm up beside the head, the forearm swinging
@@ -286,6 +292,7 @@ function blend(a,b,w) {
   if(w<=0) return a
   if(w>=1) return b
   if(typeof a==='number') return mix(a,b,w)
+  if(a==null || b==null) return w<.5 ? a : b
   if(Array.isArray(a)) return a.map((x,i)=>blend(x,b[i],w))
   const o={}
   for(const k in a) o[k]=blend(a[k],b[k],w)
@@ -354,8 +361,17 @@ export function dance(rig) {
       pose('shoulder'+key,chest.clone().multiply(aim(0,-side*.048,side*(A.shrug-.038))))
       pose('upperarm'+key,point(A.up,A.out,A.cross))
       const turn=(q,a)=>a ? q.multiply(Q().setFromAxisAngle(Y,side*a)) : q
-      pose('lowerarm'+key,turn(point(A.up+A.elbow-.436,A.out-.14,A.cross),A.twist*.6))
-      pose('hand'+key,turn(point(A.up+A.elbow+A.wrist-.436,A.out-.2,A.cross+.095),A.twist))
+      const fore=turn(point(A.up+A.elbow-.436,A.out-.14,A.cross),A.twist*.6)
+      const hand=turn(point(A.up+A.elbow+A.wrist-.436,A.out-.2,A.cross+.095),A.twist)
+      if(A.straight) hand.slerp(fore,A.straight)
+      if(A.roll) {
+        const line=joints['hand'+key].p.clone().sub(joints['lowerarm'+key].p).normalize().applyQuaternion(fore)
+        const roll=Q().setFromAxisAngle(line,side*A.roll)
+        fore.premultiply(roll)
+        hand.premultiply(roll)
+      }
+      pose('lowerarm'+key,fore)
+      pose('hand'+key,hand)
       for(const digit of ['index','middle','ring','pinky','thumb']) {
         const amount=digit==='index' ? mix(A.fist,.04,A.point) : digit==='thumb' ? A.thumb ?? A.fist*.3 : A.fist
         for(let k=1;k<=3;k++) {
