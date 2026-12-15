@@ -27,7 +27,10 @@ function shoe(pitch,bend) {
 }
 
 const leg = (side,o={}) => ({x:side*.12, z:0, lift:0, yaw:side*.16, pitch:0, bend:0, knee:.17, ...o})
-const arm = (o={}) => ({up:-.15, out:.33, cross:.17, elbow:.36, wrist:0, fist:.25, point:0, ...o})
+// twist turns the forearm and hand about the forearm (palm down to palm in);
+// thumb, when given, sets the thumb's curl apart from the fist; shrug lifts
+// the shoulder.
+const arm = (o={}) => ({up:-.15, out:.33, cross:.17, elbow:.36, wrist:0, fist:.25, point:0, twist:0, thumb:null, shrug:0, ...o})
 
 function stand() {
   return {
@@ -161,12 +164,121 @@ function rock(u,depth=0,roll=0) {
 const sway=u=>rock(u)
 const dipSway=u=>rock(u,1,1)
 
+// A finger gun, held like a target pistol: the body turned side-on and
+// upright, legs straight, the arm one straight line from the shoulder at
+// its height, the head turned square to the target, the free hand at the
+// hip. Index out, thumb up; three shots kick the hand up a little.
+const SHOTS=[.75,1.15,1.55]
+function fingerGun(u) {
+  const s=stand()
+  const raise=smooth(.1,.45,u)-smooth(2.05,2.45,u)
+  const kick=SHOTS.reduce((a,t)=>max(a,u>=t ? Math.exp(-(u-t)*14) : 0),0)*raise
+  const turn=1.15*raise
+  // Feet a shoulder apart, both turned with the body.
+  s.legs=[leg(1,{x:mix(.12,.13,raise),z:mix(0,-.05,raise),yaw:.16+turn*.75}),
+    leg(-1,{x:mix(-.12,-.11,raise),z:mix(0,.05,raise),yaw:-.16+turn*.6})]
+  s.hip=[.03,turn*.85,0]
+  s.chest=[.03-.03*kick,turn,0]
+  // The head comes back round to face down the arm, level.
+  s.neck=[.04,turn*.55,0]
+  s.head=[.02-.02*kick,.12*raise,0]
+  // Shoulder, elbow and wrist on one level line toward the target, the hand on its edge.
+  const aim={up:1.68,out:1.31,cross:.11,elbow:-.05,wrist:.47,twist:.63}
+  s.arms=[
+    arm({up:mix(-.15,-.3,raise),out:mix(.33,.22,raise),elbow:mix(.36,.55,raise),cross:.1,fist:.45}),
+    arm({up:mix(-.15,aim.up,raise)+.15*kick,out:mix(.33,aim.out,raise),cross:mix(.17,aim.cross,raise),
+      elbow:mix(.36,aim.elbow,raise)+.08*kick,wrist:mix(0,aim.wrist,raise)+.25*kick,fist:mix(.25,1,raise),point:raise,
+      twist:aim.twist*raise,thumb:mix(.075,-.2,raise)})
+  ]
+  return s
+}
+
+// Arm poses found by fitting the joints to targets; the same numbers on
+// both arms give mirror images (side flips them), so a turned body needs
+// its own numbers for the left guard.
+const POSES = {
+  // Palm to the front, fingers up, the forearm upright beside the head and the
+  // elbow a little below the shoulder.
+  waveUp:{up:4.22,out:1.8,cross:.69,elbow:-1.37,wrist:.9,twist:-2.69,fist:.05},
+  // One unit of wave: the hand swings sideways about a still elbow.
+  waveSwing:{up:-.34,out:-.16,cross:.18,elbow:.29,wrist:-.11,twist:-.05},
+  // Shoulders shrugged up as arms do overhead, elbows out above the ears,
+  // wrists high for the two lobes, the fingers bent down to meet over the
+  // crown for the dip between them.
+  heart:{up:2.5,out:.01,cross:-1.32,elbow:2.02,wrist:2,twist:1.82,fist:.35,point:.65,thumb:.65,shrug:.45},
+  guard:{up:.6,out:1.07,cross:1.5,elbow:1.7,wrist:.02,twist:-1.87,fist:1},
+  guardL:{up:1.02,out:.11,cross:.07,elbow:2.82,wrist:-.09,twist:1.83,fist:1},
+  punchR:{up:2.92,out:1.47,cross:1.52,elbow:-.87,wrist:.39,twist:.23,fist:1},
+  punchL:{up:2.86,out:1.37,cross:1.2,elbow:.51,wrist:.45,twist:1.05,fist:1}
+}
+
+// A wave hello: the right arm up beside the head, the forearm swinging
+// side to side from the elbow, the weight shifting onto the right leg.
+function wave(u) {
+  const s=stand(), up=smooth(.05,.35,u)-smooth(2.2,2.5,u)
+  const swing=sin(TAU*u/.55)*smooth(.25,.45,u)*up
+  s.cx=-.03*up
+  s.legs=[leg(1,{x:.14,yaw:.2,pitch:.25*up,bend:.2*up,knee:-.1}),leg(-1,{x:-.11})]
+  s.hip=[.03,-.05*up,.06*up]
+  s.chest=[.02,.05*up,-.04*up]
+  s.head=[.02,.08*up,.1*up+.03*swing]
+  const A=POSES.waveUp, W=POSES.waveSwing
+  s.arms=[arm(),
+    arm({up:mix(-.15,A.up,up)+W.up*swing,out:mix(.33,A.out,up)+W.out*swing,cross:mix(.17,A.cross,up)+W.cross*swing,
+      elbow:mix(.36,A.elbow,up)+W.elbow*swing,wrist:A.wrist*up+W.wrist*swing,twist:A.twist*up+W.twist*swing,fist:mix(.25,A.fist,up)})]
+  return s
+}
+
+// Both arms up and round over the head, fingertips meeting in a heart; the
+// body rocks gently from side to side under it, head tilting with a smile.
+function heart(u) {
+  const s=stand(), up=smooth(.05,.45,u)-smooth(2.85,3.2,u)
+  const rock=sin(PI*u/.8)*up
+  s.cx=.03*rock
+  s.legs=[1,-1].map(side=>leg(side,{x:side*.1,yaw:side*.12,pitch:.25*sat(-side*rock),bend:.2*sat(-side*rock)}))
+  s.hip=[.03,0,-.06*rock]
+  s.chest=[.02-.04*up,0,.05*rock]
+  s.head=[.02-.06*up,.05*rock,.14*rock]
+  const A=POSES.heart
+  s.arms=[1,-1].map(()=>arm({...A,up:mix(-.15,A.up,up),out:mix(.33,A.out,up),cross:mix(.17,A.cross,up),
+    elbow:mix(.36,A.elbow,up),wrist:A.wrist*up,twist:A.twist*up,fist:mix(.25,A.fist,up),
+    point:A.point*up,thumb:mix(.075,A.thumb,up),shrug:A.shrug*up}))
+  return s
+}
+
+// Boxing: a bouncing guard, left foot forward, fists at the chin. A jab
+// with the left, again, then a straight right that turns the hips through;
+// a breath of guard, then jab and right again.
+const JABS=[.6,1.05,2.25], CROSSES=[1.45,2.6]
+const hit=(u,t)=>smooth(t,t+.08,u)-smooth(t+.14,t+.32,u)
+function box(u) {
+  const s=stand()
+  const jab=JABS.reduce((a,t)=>max(a,hit(u,t)),0)
+  const cross=CROSSES.reduce((a,t)=>max(a,hit(u,t)),0)
+  const bounce=abs(sin(PI*u/.32))
+  const turn=-.38-.12*jab+.6*cross
+  s.cy=-.06+.022*bounce
+  s.cz=-.02+.04*jab+.05*cross
+  s.legs=[leg(1,{x:.13,z:.13,yaw:.25,pitch:.1+.15*cross,bend:.1,knee:.25}),
+    leg(-1,{x:-.13,z:-.12,yaw:-.45+.35*cross,pitch:.25+.4*cross,bend:.2+.3*cross,knee:.3})]
+  s.hip=[.06,turn*.7,0]
+  s.chest=[.12+.04*cross,turn,0]
+  s.neck=[.1,turn*.5,0]
+  s.head=[.12,-turn*.3,0]
+  s.arms=[blend(arm(POSES.guardL),arm(POSES.punchL),jab),blend(arm(POSES.guard),arm(POSES.punchR),cross)]
+  return s
+}
+
 // The dances offered on the wheel, each a loop of moves with their lengths.
 // Every glide is followed by a turn, so the next glide comes back the way
 // the last one went. Each dance loops until the player moves.
 export const DANCES=[
   {id:'moonwalk', label:'Moonwalk', steps:[[brim,1.6],[glide,BEAT*8],[spin,1.3],[toes,1.9],[kick,1.5],[lean,2.2],[glide,BEAT*8],[spin,1.3]]},
-  {id:'sway', label:'Hip sway', steps:[[sway,SWAY*16],[dipSway,SWAY*16]]}
+  {id:'sway', label:'Hip sway', steps:[[sway,SWAY*16],[dipSway,SWAY*16]]},
+  {id:'gun', label:'Finger gun', steps:[[fingerGun,2.8]]},
+  {id:'wave', label:'Wave', steps:[[wave,2.7]]},
+  {id:'heart', label:'Heart', steps:[[heart,3.4]]},
+  {id:'box', label:'Boxing', steps:[[box,3.2]]}
 ].map(d=>({...d, length:d.steps.reduce((a,[,t])=>a+t,0)}))
 const FADE=.22
 
@@ -239,12 +351,13 @@ export function dance(rig) {
     for(const [i,l] of legs.entries()) {
       const side=l.side, key=side>0 ? '_l' : '_r', A=s.arms[i]
       const point=(fwd,spread,cross)=>chest.clone().multiply(aim(-fwd,-side*cross,side*(spread-PI*.25)))
-      pose('shoulder'+key,chest.clone().multiply(aim(0,-side*.048,-side*.038)))
+      pose('shoulder'+key,chest.clone().multiply(aim(0,-side*.048,side*(A.shrug-.038))))
       pose('upperarm'+key,point(A.up,A.out,A.cross))
-      pose('lowerarm'+key,point(A.up+A.elbow-.436,A.out-.14,A.cross))
-      pose('hand'+key,point(A.up+A.elbow+A.wrist-.436,A.out-.2,A.cross+.095))
+      const turn=(q,a)=>a ? q.multiply(Q().setFromAxisAngle(Y,side*a)) : q
+      pose('lowerarm'+key,turn(point(A.up+A.elbow-.436,A.out-.14,A.cross),A.twist*.6))
+      pose('hand'+key,turn(point(A.up+A.elbow+A.wrist-.436,A.out-.2,A.cross+.095),A.twist))
       for(const digit of ['index','middle','ring','pinky','thumb']) {
-        const amount=digit==='index' ? mix(A.fist,.04,A.point) : digit==='thumb' ? A.fist*.3 : A.fist
+        const amount=digit==='index' ? mix(A.fist,.04,A.point) : digit==='thumb' ? A.thumb ?? A.fist*.3 : A.fist
         for(let k=1;k<=3;k++) {
           const {b,local}=joints[digit+'_0'+k+key]
           b.quaternion.copy(local).multiply(Q().setFromAxisAngle(Z,amount*[0,.52,1.15,.639][k]))
