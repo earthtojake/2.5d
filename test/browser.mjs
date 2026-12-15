@@ -214,6 +214,16 @@ async function screen(page,name){
 }
 
 const eye=page=>page.evaluate(()=>qa.eye)
+// Until the view is at rest: within a millimetre of where it was a third
+// of a second of game time before.
+async function still(page){
+  await page.evaluate(()=>{qa.rest=null})
+  await page.waitForFunction(()=>{
+    const rest=qa.rest
+    if(!rest||Math.hypot(...qa.eye.map((v,i)=>v-rest.eye[i]))>.001)qa.rest={eye:qa.eye,time:qa.time}
+    return qa.time-qa.rest.time>=.3
+  })
+}
 // The pause menu's own options, not the race card's buttons in the same dialog.
 const option=(page,name)=>page.locator('dialog article:not(.race) [data-do="'+name+'"]')
 async function pressed(page,name,value){
@@ -665,11 +675,17 @@ async function desktop(page,responses){
   await page.waitForFunction(f=>qa.focus<f-.65,focus)
   log('Jump, dive, right-drag orbit and wheel zoom passed')
   await back('r')
+  // A restart sets the view down where it starts, and it then eases for
+  // most of a second to where it rests, some centimetres away. Measure the
+  // capture from the view at rest, just before the click: the click and
+  // the capture must not move it.
+  await still(page)
+  const before=await eye(page)
   await mouse.click(480,220)
   await page.waitForFunction(()=>document.pointerLockElement===document.getElementById('scene'))
   await page.waitForFunction(t=>qa.time>t+.25,await page.evaluate(()=>qa.time))
   const captured=await eye(page)
-  const displacement=Math.hypot(...captured.map((v,i)=>v-home[i]))
+  const displacement=Math.hypot(...captured.map((v,i)=>v-before[i]))
   assert(displacement<.05,'Camera jumped '+displacement.toFixed(2)+' m on pointer capture')
   await mouse.move(235,220)
   await pause(page)
