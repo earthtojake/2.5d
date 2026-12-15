@@ -150,13 +150,16 @@
 @media (hover:hover) {
   .ink-controls .play .corner button:hover {opacity:1}
 }
+/* Dance, first in the row: on a touch screen G is out of reach, so a tap
+   opens the wheel of dances (wheel.js). Keys and a gamepad have G. */
+.ink-controls:not(.touch) .play .emote {display:none}
 /* In a frame, the page's link to the full game (src/card.js) holds the
    top-right corner: pause moves below it, or beside it on a narrow card,
    where the link shows its icon alone and there is no room for Music. */
 body:has(>#open-full) .ink-controls .play .corner {top:calc(var(--top) + 50px)}
 @media (max-width:419px) {
   body:has(>#open-full) .ink-controls .play .corner {top:calc(var(--top) + 8px);right:calc(var(--right) + 48px)}
-  body:has(>#open-full) .ink-controls .play .pause {width:40px;height:40px}
+  body:has(>#open-full) .ink-controls .play :is(.pause,.emote) {width:40px;height:40px}
   body:has(>#open-full) .ink-controls .play .music {display:none}
 }
 .ink-controls .play button:focus-visible {opacity:1}

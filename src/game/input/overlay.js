@@ -33,6 +33,8 @@ function markup(options) {
         ${touch('jump','Jump')}${touch('dive','Dive')}${touch('grip','Hold and drag to swing')}
       </div>
       <div class="corner">
+        <button class="emote" type="button" data-do="dance" aria-label="Dance" title="Dance (G)"
+                aria-keyshortcuts="G">${ring}${icon('dance')}</button>
         <button class="music" type="button" data-do="toggleMusic" aria-label="Music" title="Music (M)"
                 aria-keyshortcuts="M" aria-pressed="true">${ring}${icon('music')}</button>
         <button class="pause" type="button" data-do="togglePause" aria-label="Pause" title="Pause (Esc)"

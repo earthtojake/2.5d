@@ -6,6 +6,8 @@
 // dance it points at is picked once the dot reaches the ring. With a free
 // cursor, moving onto a dance (or clicking it) picks it. The number keys
 // pick too, the centre stops the dance, and G or Escape closes the wheel.
+// On a touch screen the Dance button opens it: a tap on a dance picks it, a
+// tap on the centre stops the dance or, with none playing, closes the wheel.
 
 const RING = 150, PICK = 118, AIM = 34, GRACE = 160
 
@@ -98,7 +100,7 @@ export function danceWheel({dances, pick}) {
     disc.append(button)
     return {dance, button, angle}
   })
-  centre.addEventListener('click', () => choose(null))
+  centre.addEventListener('click', () => playing ? choose(null) : show(false))
   document.body.append(root)
 
   let open = false, opened = 0, moved = false, vx = 0, vy = 0, aimed = -1, playing = null, scale = 1
@@ -186,8 +188,11 @@ export function danceWheel({dances, pick}) {
       dot.style.transform = ''
       dot.hidden = !document.pointerLockElement
       items.forEach(({dance, button}) => button.classList.toggle('on', dance.id === playing))
-      centre.innerHTML = playing ? `${ICONS.stop}<span>Stop</span>` : `<span>Dance</span><small>${document.pointerLockElement ? 'move to pick' : 'point to pick'}</small>`
-      centre.disabled = !playing
+      const touch = matchMedia('(pointer: coarse)').matches
+      const hint = document.pointerLockElement ? 'move to pick' : touch ? 'tap to pick' : 'point to pick'
+      centre.innerHTML = playing ? `${ICONS.stop}<span>Stop</span>` : `<span>Dance</span><small>${hint}</small>`
+      // A touch screen has no G or Escape: the centre closes the wheel.
+      centre.disabled = !playing && !touch
       aim(-1)
       show(true)
     },
