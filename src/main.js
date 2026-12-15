@@ -222,6 +222,7 @@ function realtime(ctx,game,wardrobe){
     // T, a tap on the race's arrow or a click of the right stick turns the
     // view to the sphere the race leads to.
     face(){if(!state.paused)game.lens.face()},
+    dance(){if(!state.paused)game.actor.toggleDance()},
     // R always goes back to the summit. During a run or on its results
     // card that clears the race too, for a clean retry from the start.
     // During a course a player made, its own start; in the maker, nothing.

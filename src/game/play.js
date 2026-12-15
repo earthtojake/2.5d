@@ -71,6 +71,15 @@ export function play(ctx,asset,first){
     t=origin+(++frame)*beat
     lens.look(look)
     if(look?.locked)input.locked=true
+    // Dancing: any move, jump or swing ends it; the glide moves her back.
+    if(actor.dancing){
+      if(input.x||input.y||input.jump||input.grip||input.dive)actor.toggleDance()
+      else {
+        input.glide=actor.travel
+        // After each spin she faces the way she came: the next glide goes back.
+        motor.yaw+=actor.flipDance()
+      }
+    }
     motor.step(t,beat,input,lens.yaw,lens.pitch)
     // A thrown corner swing asks the view to come round with it.
     if(motor.action.swivel)lens.look({dx:motor.action.swivel,locked:look?.locked})
@@ -118,6 +127,8 @@ export function play(ctx,asset,first){
   function swap(id,model,look){
     const next=build(id,model||asset,look)
     if(next===actor)return next
+    // The one who leaves stops dancing, so they do not resume on return.
+    if(actor.dancing)actor.toggleDance()
     next.root.position.copy(actor.root.position)
     next.root.rotation.copy(actor.root.rotation)
     next.wear(actor.outfit)

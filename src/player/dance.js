@@ -1,0 +1,257 @@
+import * as T from 'three'
+import { V, Y, Z, PI, TAU, sin, cos, abs, max, min, mix, sat, smooth } from './atelier.js'
+
+// A pop routine in the manner of an eighties stage show, drawn on the rig
+// with the same pose() and leg.solve() the walk uses. Press G while standing.
+// Moves: brim-tip pose, glide in place, a spin, a toe stand, a kick and
+// point, and a lean from the ankles. Every move is a set of numbers, so the
+// moves cross-fade by mixing numbers before any bone is touched.
+
+const Q = () => new T.Quaternion()
+const aim = (pitch,yaw,roll) => Q().setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ'))
+const BEAT = .52
+// Each glide carries the body back one stride: the shoe up on its toes
+// stays put on the floor while the flat one slides back past it.
+const FRONT = .13, BACK = -.2, GLIDE = (FRONT-BACK)/BEAT
+
+// Same shoe geometry as roll() in movement.js: heel lift and toe bend set
+// how high the ankle sits and how far it moves forward of the ball.
+function shoe(pitch,bend) {
+  const a=pitch, b=a-bend
+  if(a<0) return {dz:.096*sin(a)-.050*(1-cos(a)), sole:.096*cos(a)-.050*sin(a)}
+  let dz=.129*(1-cos(a))+.065*sin(a)+.044*(1-cos(b))+.031*sin(b)
+  if(.045*sin(b)>.018*cos(b)) dz+=Math.hypot(.045,.018)-.045*cos(b)-.018*sin(b)
+  const sole=.065*cos(a)+.129*sin(a)+.031*cos(b)+.044*sin(b)+max(0,.045*sin(b)-.018*cos(b))
+  return {dz,sole}
+}
+
+const leg = (side,o={}) => ({x:side*.12, z:0, lift:0, yaw:side*.16, pitch:0, bend:0, knee:.17, ...o})
+const arm = (o={}) => ({up:-.15, out:.33, cross:.17, elbow:.36, wrist:0, fist:.25, point:0, ...o})
+
+function stand() {
+  return {
+    cx:0, cy:0, cz:-.02, hip:[.03,0,0], chest:[.03,0,0], neck:[.06,0,0], head:[.02,0,0],
+    spin:0, lean:0, travel:0, legs:[leg(1),leg(-1)], arms:[arm(),arm()]
+  }
+}
+
+// Fedora at the brow, chin down, the other arm long and away from the body.
+function brim(u) {
+  const s=stand(), settle=smooth(0,.4,u)
+  s.cx=.03
+  s.head=[.38*settle,-.12,.05]
+  s.neck=[.15*settle,-.06,0]
+  s.chest=[.06,-.1,.03]
+  s.legs=[leg(1,{x:.15,yaw:.35}),leg(-1,{x:-.05,z:.05,pitch:.45,bend:.3,yaw:-.1,knee:-.1})]
+  s.arms=[
+    arm({up:-.25,out:.75,elbow:.42,wrist:.2,fist:.15}),
+    arm({up:2.15,out:.5,cross:.62,elbow:2.0,wrist:.25,fist:.55})
+  ]
+  return s
+}
+
+// The glide, in place: one shoe flat and sliding back, the other up on its
+// toes and drawn forward. They trade on every beat.
+function glide(u) {
+  const s=stand()
+  const n=Math.floor(u/BEAT), f=(u/BEAT)%1, e=smooth(0,1,f)
+  const back=n%2 ? 1 : -1
+  s.legs=[1,-1].map(side=>{
+    const flat=side===back
+    // Linear in time, matching the constant speed the motor gives the body.
+    const z=flat ? mix(FRONT,BACK,f) : mix(BACK,FRONT,f)
+    const pop=flat ? smooth(.9,1,f) : 1-smooth(.85,1,f)
+    return leg(side,{x:side*.09, z, yaw:side*.06, pitch:mix(0,.95,pop), bend:mix(0,.75,pop),
+      lift:flat ? 0 : .012*sin(PI*f), knee:side*(flat ? .05 : .3)})
+  })
+  s.travel=GLIDE
+  s.cy=-.035-.012*sin(PI*f)
+  s.hip=[.02,.05*back*(1-2*e),.02*sin(PI*f)]
+  s.chest=[.12,-.03*back,0]
+  s.neck=[.02,0,0]
+  s.head=[-.05,.1*sin(u*1.3),.04*sin(PI*f)]
+  // Shoulders roll with the glide, forearms bent and close.
+  s.arms=[1,-1].map(side=>arm({up:.1+.12*side*back*(1-2*e), out:.42, elbow:1.05, cross:.3, wrist:.2, fist:.35}))
+  return s
+}
+
+// A turn and a half on the ball of a shoe, arms tucked, and stop dead
+// facing the other way, so the next glide carries her back where she came
+// from. Once the turn is done the motor takes the half turn (see flip in
+// dance()), and the drawing drops it at the same tick.
+const SPIN=1
+function spin(u) {
+  const s=stand(), d=SPIN, turn=smooth(0,d,u)
+  s.spin=u<d ? 3*PI*turn : 0
+  const tight=smooth(0,.12,u)-smooth(d,d+.2,u)
+  s.cy=.02*tight
+  s.legs=[leg(1,{x:.04,pitch:.9*tight,bend:.6*tight,yaw:.05}),
+    leg(-1,{x:-.06,z:-.05,lift:.06*tight,pitch:.7*tight,bend:.4*tight,knee:-.6*tight})]
+  s.arms=[1,-1].map(()=>arm({up:mix(-.15,.5,tight),out:mix(.33,.2,tight),elbow:mix(.36,1.6,tight),cross:mix(.17,.5,tight),fist:.7}))
+  s.head=[.05,0,0]
+  return s
+}
+
+// Up on both toes, knees together, frozen.
+function toes(u) {
+  const s=stand(), rise=smooth(.05,.3,u)-smooth(1.55,1.8,u)
+  s.legs=[1,-1].map(side=>leg(side,{x:side*.07, yaw:side*.05, pitch:1.25*rise, bend:1.15*rise, knee:-side*.25*rise}))
+  s.cy=.01*rise
+  s.chest=[.02,0,0]
+  s.head=[-.08*rise,.25*rise,-.08*rise]
+  s.arms=[1,-1].map(()=>arm({up:-.1,out:mix(.33,.62,rise),elbow:.5,fist:.4}))
+  return s
+}
+
+// A sharp kick forward and out, then the right hand points to the sky.
+function kick(u) {
+  const s=stand()
+  const k=smooth(.05,.18,u)-smooth(.32,.5,u)
+  const p=smooth(.45,.65,u)
+  s.cx=.04
+  s.legs=[leg(1,{x:.12,yaw:.2,pitch:.15*k,bend:.1*k}),
+    leg(-1,{x:-.17,z:mix(0,.42,k),lift:.38*k,pitch:-.3*k,yaw:-.25,knee:-.2})]
+  s.hip=[mix(.03,-.12,k),-.1*k,.05*k]
+  s.chest=[mix(.03,-.05,k)-.06*p,-.08*p,.06*p]
+  s.head=[-.25*p,-.2*p,.05*p]
+  s.arms=[
+    arm({up:mix(-.15,.3,k),out:mix(.33,.9,max(k,p)),elbow:mix(.36,1.9,p),cross:mix(.17,.7,p),fist:.5}),
+    arm({up:mix(mix(-.15,.6,k),2.7,p),out:mix(.33,.55,p),elbow:mix(.36,.44,p),cross:mix(.17,-.1,p),fist:.9,point:p})
+  ]
+  return s
+}
+
+// The famous lean: straight from the ankles, heels pinned.
+function lean(u) {
+  const s=stand(), l=smooth(.1,.7,u)-smooth(1.55,2.05,u)
+  s.lean=.62*l
+  s.legs=[1,-1].map(side=>leg(side,{x:side*.1,yaw:side*.04,knee:side*.02}))
+  s.chest=[-.05*l,0,0]
+  s.head=[-.12*l,0,0]
+  s.arms=[1,-1].map(()=>arm({up:-.25,out:.3,elbow:.4,fist:.3}))
+  return s
+}
+
+// Two glides of the same length, each followed by a turn: back and forth.
+const routine=[[brim,1.6],[glide,BEAT*8],[spin,1.3],[toes,1.9],[kick,1.5],[lean,2.2],[glide,BEAT*8],[spin,1.3]]
+const length=routine.reduce((a,[,d])=>a+d,0)
+const FADE=.22
+
+function blend(a,b,w) {
+  if(w<=0) return a
+  if(w>=1) return b
+  if(typeof a==='number') return mix(a,b,w)
+  if(Array.isArray(a)) return a.map((x,i)=>blend(x,b[i],w))
+  const o={}
+  for(const k in a) o[k]=blend(a[k],b[k],w)
+  return o
+}
+
+// The pose at time t, and which move it is in: key counts every move
+// played since the dance began, so each spin can be told apart.
+function sample(t) {
+  const cycle=Math.floor(t/length)
+  let time=t-cycle*length
+  for(let i=0;i<routine.length;i++) {
+    const [move,d]=routine[i]
+    if(time<d || i===routine.length-1) {
+      let spec=move(time)
+      if(time>d-FADE) {
+        const [nextMove]=routine[(i+1)%routine.length]
+        spec=blend(spec,nextMove(0),smooth(d-FADE,d,time))
+      }
+      return {spec,move,u:time,key:cycle*routine.length+i}
+    }
+    time-=d
+  }
+}
+
+export function dance(rig) {
+  const {joints,legs,pose}=rig
+  const bones=Object.values(joints)
+  const saved=bones.map(j=>j.b.quaternion.clone())
+  const savedHip=V()
+  let weight=0, clock=0, on=false, travel=0, pending=0, flipped=-1, taken=false
+
+  function apply(s) {
+    const yaw=q => aim(0,s.spin,0).multiply(q)
+    // Pivot the lean about the line between the heels.
+    const pivot=V(0,0,-.05)
+    const tilt=Q().setFromAxisAngle(V(1,0,0),s.lean)
+    const place=p => p.sub(pivot).applyQuaternion(tilt).add(pivot).applyAxisAngle(Y,s.spin)
+    const R=q => yaw(tilt.clone().multiply(q))
+
+    const center=place(V(s.cx,.923+s.cy,s.cz))
+    const hip=R(aim(...s.hip))
+    joints.hip.b.position.copy(center)
+    pose('hip',hip)
+    for(const [i,l] of legs.entries()) {
+      const L=s.legs[i], {dz,sole}=shoe(L.pitch,L.bend)
+      const heel=V(L.x+sin(L.yaw)*dz, sole+L.lift, L.z+cos(L.yaw)*dz)
+      // Heels stay on the floor through the lean: only the body above tilts.
+      const end=heel.applyAxisAngle(Y,s.spin)
+      const start=l.socket.clone().applyQuaternion(hip).add(center)
+      l.solve(start,end,s.spin+L.yaw,L.pitch,L.bend,L.knee)
+    }
+    const chest=R(aim(...s.chest))
+    const mid=w=>R(aim(...s.hip.map((h,i)=>mix(h,s.chest[i],w))))
+    pose('spine_01',mid(.4))
+    pose('spine_02',mid(.75))
+    pose('spine_03',chest)
+    pose('neck',R(aim(...s.neck)))
+    pose('head',R(aim(...s.head)))
+    for(const [i,l] of legs.entries()) {
+      const side=l.side, key=side>0 ? '_l' : '_r', A=s.arms[i]
+      const point=(fwd,spread,cross)=>chest.clone().multiply(aim(-fwd,-side*cross,side*(spread-PI*.25)))
+      pose('shoulder'+key,chest.clone().multiply(aim(0,-side*.048,-side*.038)))
+      pose('upperarm'+key,point(A.up,A.out,A.cross))
+      pose('lowerarm'+key,point(A.up+A.elbow-.436,A.out-.14,A.cross))
+      pose('hand'+key,point(A.up+A.elbow+A.wrist-.436,A.out-.2,A.cross+.095))
+      for(const digit of ['index','middle','ring','pinky','thumb']) {
+        const amount=digit==='index' ? mix(A.fist,.04,A.point) : digit==='thumb' ? A.fist*.3 : A.fist
+        for(let k=1;k<=3;k++) {
+          const {b,local}=joints[digit+'_0'+k+key]
+          b.quaternion.copy(local).multiply(Q().setFromAxisAngle(Z,amount*[0,.52,1.15,.639][k]))
+        }
+      }
+    }
+  }
+
+  // After the walk has posed the figure: keep that pose, draw the dance,
+  // then mix the two by the fade weight, joint by joint.
+  function update(dt,grounded,speed,reset) {
+    if(reset || !grounded || speed>GLIDE+1.5) on=false
+    weight=reset ? 0 : sat(weight+(on ? dt : -dt)/.35)
+    if(!on) pending=0
+    update.turned=taken
+    taken=false
+    if(weight<=0) {clock=travel=0; flipped=-1; return false}
+    clock+=dt
+    bones.forEach((j,i)=>saved[i].copy(j.b.quaternion))
+    savedHip.copy(joints.hip.b.position)
+    const {spec}=sample(clock)
+    // One tick before a spin finishes, ask the motor for the half turn so
+    // the root and the drawing change together on the next tick.
+    const next=sample(clock+max(dt,1/60))
+    if(on && next.move===spin && next.u>=SPIN && flipped!==next.key) {
+      flipped=next.key
+      pending=PI
+    }
+    apply(spec)
+    const w=smooth(0,1,weight)
+    travel=on ? spec.travel*w : 0
+    if(w<1) {
+      bones.forEach((j,i)=>j.b.quaternion.copy(saved[i].slerp(j.b.quaternion,w)))
+      joints.hip.b.position.lerpVectors(savedHip,joints.hip.b.position,w)
+    }
+    return true
+  }
+  update.toggle=()=>{on=!on; return on}
+  // The half turn owed to the motor's heading, taken once.
+  update.flip=()=>{const a=pending; pending=0; taken=a!==0; return a}
+  update.turned=false
+  Object.defineProperty(update,'active',{get:()=>on})
+  // Backward speed, m/s, for the motor to carry the body during the glide.
+  Object.defineProperty(update,'travel',{get:()=>travel})
+  return update
+}

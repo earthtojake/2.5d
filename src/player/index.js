@@ -15,6 +15,7 @@ import { wallContacts } from './climb.js'
 import { cadence, poseHold } from './cadence.js'
 import { director } from './phases.js'
 import { figureShadows } from './shade.js'
+import { dance } from './dance.js'
 
 const u = value => ({value})
 
@@ -88,6 +89,7 @@ export function makePlayer(asset, shared = {}, look = {}) {
   const eyes = new T.Vector3()
   const table = {bones,bind}
   const animate = movement({table,root,uniforms,feet,eyes})
+  const groove = dance(table.rig)
   const follow = hairSpring(table,root)
   const hold = poseHold(bones)
   const direct = director()
@@ -97,7 +99,9 @@ export function makePlayer(asset, shared = {}, look = {}) {
   const up = new T.Vector3(0,1,0)
   let spray
   const player={root,update,wear,feet,eyes,wrists,action:null,wallContacts:wallContacts(table),cadence,pace:hold.pace,
-    get outfit(){return worn}}
+    get outfit(){return worn},
+    toggleDance:groove.toggle,get dancing(){return groove.active},get travel(){return groove.travel},
+    flipDance:groove.flip}
   // An outfit repaints the colours as cut, once, when it changes. The
   // first change keeps a copy of them; until then the figure is untouched.
   let worn = dusk, cut = null
@@ -125,8 +129,12 @@ export function makePlayer(asset, shared = {}, look = {}) {
     action=direct(action,dt,reset)
     hold.restore()
     animate(t,dt,speed,reset,action)
+    // G: dance in place. Any step, jump or swing hands the figure back.
+    if(groove(dt,!action || action.mode==='ground',speed,reset)) root.updateMatrixWorld(true)
     follow(dt,reset,uniforms.curlLag.value)
-    if(hold.apply(t,dt,reset,action,feet.stunt)) root.updateMatrixWorld(true)
+    // The tick the dance hands the motor its half turn is a new drawing:
+    // a held pose would face the old way for a frame.
+    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : null))) root.updateMatrixWorld(true)
     const velocity = action?.velocity || where.set(0,0,speed).applyAxisAngle(up,root.rotation.y)
     draft.lerp(velocity,reset ? 1 : 1-Math.exp(-dt*13))
     uniforms.flow.value.copy(draft).applyAxisAngle(up,-root.rotation.y)

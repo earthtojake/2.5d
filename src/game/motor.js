@@ -63,7 +63,7 @@ export function createMotor(ctx) {
   const zip = zipline(geo,feet,p,v,action)
   const corner = tether(geo,feet,p,v,action)
   const runner = wallRun(geo,feet,p,v,action,G)
-  const intent = new Vector3(), heading = new Vector3(), forward = new Vector3()
+  const intent = new Vector3(), heading = new Vector3(), forward = new Vector3(), backward = new Vector3()
   const course = new Vector3(), delta = new Vector3()
   const launch = new Vector3(), deck = new Vector3()
   const overhead = new Vector3(), blockedCourse = new Vector3(), into = new Vector3()
@@ -353,6 +353,17 @@ export function createMotor(ctx) {
     const driver = support.s?.dynamic && support.s.tag === 'car' ? support : null
     if (driver) follow(dt)
     delta.copy(intent).multiplyScalar(pace(input))
+    // A dance glide: slide straight back without turning to face it,
+    // and stop short of any edge rather than glide off the roof.
+    if (input.glide && action.mode === 'ground') {
+      backward.set(-Math.sin(motor.yaw),0,-Math.cos(motor.yaw))
+      // Read-only probes: sample() would overwrite the shared toe contact.
+      const level = d => {
+        const floor = feet.below(p.x+backward.x*d,p.y+1,p.z+backward.z*d,2,.055)
+        return floor && Math.abs(floor.y-p.y) < .12
+      }
+      if (level(.45) && level(.9)) delta.addScaledVector(backward,input.glide)
+    }
     if (action.mode === 'ground' && (input.run || input.grip)) passPier(input,false)
     const rx = v.x-support.vx, rz = v.z-support.vz, pace0 = Math.hypot(rx,rz)
     // Speed the feet cannot use has to go somewhere: a fast landing is
