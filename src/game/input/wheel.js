@@ -9,6 +9,17 @@
 
 const RING = 150, PICK = 118, AIM = 34, GRACE = 160
 
+// Each dance's mark, drawn in strokes of the text colour so it follows the
+// highlight. A dance without one shows its number key.
+const svg = body => `<svg viewBox="0 0 32 32" aria-hidden="true">${body}</svg>`
+const ICONS = {
+  // A shoe up on its toe, sliding back past speed lines.
+  moonwalk: svg(`<g transform="rotate(-22 17 22)"><path d="M7 23V15.5Q7 13.5 9 13.5H12L15 16.5Q21 18 26 19.2Q28.6 19.9 28.2 23Z"/><path d="M7 23H28.2" class="sole"/></g><path d="M2 11H6M1 15.5H4.5M2.5 20H5"/>`),
+  // Hands behind the head, elbows wide, hips thrown to one side.
+  sway: svg(`<circle cx="16" cy="8" r="3.2"/><path d="M11.5 14.5L7 9.5L13.5 6.5M20.5 14.5L25 9.5L18.5 6.5"/><path d="M11.5 14.5H20.5M16 14.5Q14.5 18.5 17.5 21.5M17.5 21.5L13.5 24.5L15 29M17.5 21.5L20.5 29"/><path d="M8 20Q6 22.5 8 25M26 18.5Q28 21 26 23.5"/>`),
+  stop: svg(`<rect x="9" y="9" width="14" height="14" rx="2.5" class="fill"/>`)
+}
+
 const style = `
 .dance-wheel {
   --ink:#201b34; --sheet:#ffedcf; --sun:#ffbd75; --pop:#ef6161;
@@ -26,7 +37,7 @@ const style = `
 @media (prefers-reduced-motion:reduce) {.dance-wheel .disc {animation:none}}
 .dance-wheel button {
   position:absolute; left:50%; top:50%; width:92px; height:92px; margin:-46px;
-  display:grid; place-content:center; gap:5px; text-align:center;
+  display:grid; place-content:center; gap:3px; text-align:center;
   border:2px solid #ffedcf55; border-radius:50%; background:#201b34e6; color:inherit;
   font:inherit; text-transform:uppercase; letter-spacing:.02em; cursor:pointer;
   pointer-events:auto; transition:transform .08s, background .08s, color .08s;
@@ -34,6 +45,13 @@ const style = `
 .dance-wheel button kbd {
   font:600 11px/1 Barlow,sans-serif; font-style:normal; opacity:.6;
 }
+.dance-wheel svg {
+  width:42px; height:42px; justify-self:center; fill:none; stroke:currentColor;
+  stroke-width:2; stroke-linecap:round; stroke-linejoin:round;
+}
+.dance-wheel svg .fill {fill:currentColor; stroke:none}
+.dance-wheel svg .sole {stroke-width:3.2}
+.dance-wheel .centre svg {width:30px; height:30px}
 .dance-wheel button.on {border-color:var(--sun)}
 .dance-wheel button.aim {background:var(--sun); color:var(--ink)}
 .dance-wheel .centre {width:112px; height:112px; margin:-56px; background:var(--ink)}
@@ -60,7 +78,8 @@ export function danceWheel({dances, pick}) {
     const button = document.createElement('button')
     const angle = i/dances.length*2*Math.PI - Math.PI/2
     button.style.transform = `translate(${RING*Math.cos(angle)}px,${RING*Math.sin(angle)}px)`
-    button.innerHTML = `<span>${dance.label}</span><kbd>${i+1}</kbd>`
+    button.innerHTML = `${ICONS[dance.id] ?? `<kbd>${i+1}</kbd>`}<span>${dance.label}</span>`
+    button.title = `${dance.label} (${i+1})`
     button.addEventListener('pointerenter', () => hover(i))
     button.addEventListener('click', () => choose(dance.id))
     disc.append(button)
@@ -145,7 +164,7 @@ export function danceWheel({dances, pick}) {
       dot.style.transform = ''
       dot.hidden = !document.pointerLockElement
       items.forEach(({dance, button}) => button.classList.toggle('on', dance.id === playing))
-      centre.innerHTML = playing ? `<span>Stop</span><small>0</small>` : `<span>Dance</span><small>${document.pointerLockElement ? 'move to pick' : 'point to pick'}</small>`
+      centre.innerHTML = playing ? `${ICONS.stop}<span>Stop</span>` : `<span>Dance</span><small>${document.pointerLockElement ? 'move to pick' : 'point to pick'}</small>`
       centre.disabled = !playing
       aim(-1)
       show(true)
