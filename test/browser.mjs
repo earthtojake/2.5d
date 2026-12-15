@@ -558,8 +558,17 @@ async function desktop(page,responses){
   // card's place, on the person playing, and Back returns to the entry.
   const entry=page.locator('dialog .actions .entry')
   assert.equal((await entry.textContent()).trim(),'Character')
+  // The city's name stays in reach on the pause card, above the backdrop,
+  // and gives way to any other card the dialog shows.
+  const city=page.locator('dialog .ink-city.on .toggle')
+  await city.waitFor()
+  assert.equal(await page.evaluate(()=>{
+    const r=document.querySelector('.ink-city .chip').getBoundingClientRect()
+    return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('.ink-city')?.className
+  }),'ink-city on')
   await entry.click()
   await page.locator('dialog article.panel .outfits').waitFor()
+  await page.locator('.ink-city.on').waitFor({state:'detached'})
   assert.equal(await page.evaluate(()=>document.activeElement?.dataset?.person),'rook')
   // Each person shows a face, a file of the release, loaded with the panel.
   const pictures=await page.locator('dialog article.panel [data-person] img').evaluateAll(list=>
@@ -580,6 +589,7 @@ async function desktop(page,responses){
   await page.locator('dialog article.panel .back').click()
   await page.waitForFunction(()=>document.querySelector('dialog article.panel').hidden)
   assert(await page.evaluate(()=>document.activeElement?.classList.contains('entry')),'Back should return to the Character entry')
+  await city.waitFor()
   // The panel sits just where the menu does, on every screen, upright or on
   // its side: the same width and side, centred the same way, and whole.
   const placed=()=>page.locator('dialog').evaluate(d=>{
