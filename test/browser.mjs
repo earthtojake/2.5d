@@ -9,6 +9,7 @@ import { parseArgs } from 'node:util'
 import { chromium } from 'playwright-core'
 import worker from '../worker/index.js'
 import { start as island } from '../src/game/routes/manhattan.js'
+import { leaving } from './leaving.mjs'
 
 const {values:{edge,local,minimal,touch,help},positionals}=parseArgs({allowPositionals:true,options:{
   edge:{type:'boolean'},local:{type:'boolean'},minimal:{type:'boolean'},touch:{type:'boolean'},help:{type:'boolean'}
@@ -423,7 +424,8 @@ async function visit(touch){
   page.on('console',m=>{
     if(m.type()==='error'||/WebGL: (?:INVALID|CONTEXT_LOST)|Could not load sound/i.test(m.text()))fail(m.text())
   })
-  page.on('requestfailed',r=>fail(pathOf(r)+' '+r.failure()?.errorText))
+  // The test's own goto and close: what they abort is let pass.
+  const nav=leaving(page,fail)
   page.on('response',r=>{
     if(r.status()>=400)fail(r.status()+' '+pathOf(r))
     responses.push(r)
@@ -441,7 +443,7 @@ async function visit(touch){
     // the game keeps it: as this browser's last city.
     await page.addInitScript(()=>{if(!localStorage.getItem('swing-map'))localStorage.setItem('swing-map','sunset')})
     await page.addInitScript(observe)
-    const main=await page.goto(root.href)
+    const main=await nav.goto(root.href)
     assert(main.ok())
     assert.equal(await page.title(),'swingverse')
     await page.waitForFunction(()=>document.querySelector('#dawn.ready,#dawn.error'))
@@ -495,7 +497,7 @@ async function visit(touch){
     })).catch(()=>null))
     throw error
   }finally{
-    await page.close()
+    await nav.close()
   }
 }
 
@@ -768,7 +770,8 @@ async function manhattan(){
   page.on('console',m=>{
     if(m.type()==='error'||/WebGL: (?:INVALID|CONTEXT_LOST)|Could not load sound/i.test(m.text()))fail(m.text())
   })
-  page.on('requestfailed',r=>fail(pathOf(r)+' '+r.failure()?.errorText))
+  // The test's own goto and close: what they abort is let pass.
+  const nav=leaving(page,fail)
   page.on('response',r=>{if(r.status()>=400)fail(r.status()+' '+pathOf(r));else fetched.add(pathOf(r))})
   page.on('crash',()=>fail('Browser tab crashed'))
   await page.route('**/*',route=>{
@@ -781,7 +784,7 @@ async function manhattan(){
   try{
     for(const visit of ['first','stored']){
       assert.equal(await page.evaluate(()=>localStorage.getItem('swing-map')).catch(()=>null),visit==='first'?null:'manhattan')
-      assert((await page.goto(root.href)).ok())
+      assert((await nav.goto(root.href)).ok())
       await page.waitForFunction(()=>document.querySelector('#dawn.ready,#dawn.error'))
       assert.deepEqual(errors,[])
       assert.equal(await page.locator('#dawn-message').textContent(),'')
@@ -795,7 +798,7 @@ async function manhattan(){
     assert.deepEqual(errors,[])
     log('Manhattan first and stored visits passed')
   }finally{
-    await page.close()
+    await nav.close()
   }
 }
 
