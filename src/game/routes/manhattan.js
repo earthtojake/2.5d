@@ -10,6 +10,10 @@ export const physics = '2.6'
 // browser: its own, apart from the other city's course.
 export const version = 'manhattan-4-p2.6'
 export const title = 'Island Run'
+// North on the race map, a direction on the ground (x, z): up the island,
+// the way maps of it are drawn. True north is 28.95 degrees round from it
+// toward the Hudson, the street grid's bearing (data/island/index.json).
+export const north = [1,0]
 
 // The race starts on the plate at the very top of the summit tower's
 // antenna, as the other city's does on its tower: the clock runs from the
