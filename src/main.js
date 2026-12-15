@@ -29,6 +29,8 @@ import {island,remember,linkedMap,mapName} from './map.js'
 import {splitMode} from './island/perf/runs.js'
 import {earlyMode,androidPhone} from './island/perf/early.js'
 import {livePill,citySwitch,hold} from './game/live.js'
+import {danceWheel} from './game/input/wheel.js'
+import {DANCES} from './player/dance.js'
 
 let canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -180,13 +182,18 @@ function realtime(ctx,game,wardrobe){
     // The maker, or a test run from it. A course from a link is in the address.
     return {run,maker:!!courses?.current&&!linkedMap()}
   }
+  // G opens the dance wheel; a dance picked there starts on whoever plays.
+  const wheel=danceWheel({dances:DANCES,pick:id=>game.actor.playDance(id)})
   const actions={
     sound,
     toggleNight(){state.night=!state.night;sync()},
     togglePause(){
       // The course maker and a course's own cards hold the game until done.
       if(courses?.holds)return
+      // Escape with the wheel open only closes the wheel.
+      if(wheel.open&&!state.paused)return wheel.close()
       state.paused=!state.paused
+      if(state.paused)wheel.close()
       // Opening the menu is a moment to look for a board that was out of reach.
       if(state.paused){stats?.idle();board.retry()}
       // Closing the results card returns the city to free roam, with no
@@ -222,7 +229,7 @@ function realtime(ctx,game,wardrobe){
     // T, a tap on the race's arrow or a click of the right stick turns the
     // view to the sphere the race leads to.
     face(){if(!state.paused)game.lens.face()},
-    dance(){if(!state.paused)game.actor.toggleDance()},
+    dance(){if(!state.paused)wheel.toggle(game.actor.danceName)},
     // R always goes back to the summit. During a run or on its results
     // card that clears the race too, for a clean retry from the start.
     // During a course a player made, its own start; in the maker, nothing.
@@ -449,8 +456,10 @@ function realtime(ctx,game,wardrobe){
         moved=true
         report?.stage('input')
       }
+      // With the wheel open the mouse picks a dance: the view holds still.
       const look=ui.look(beat)
       look.span=due-n
+      if(wheel.open)look.dx=look.dy=0
       game.step(input,look)
       ui.feel?.(game.motor.action)
       stats?.step(input,ui.device,game.motor.action,game.challengeOn,game.finished,beat,clock)

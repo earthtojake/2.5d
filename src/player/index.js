@@ -100,7 +100,8 @@ export function makePlayer(asset, shared = {}, look = {}) {
   let spray
   const player={root,update,wear,feet,eyes,wrists,action:null,wallContacts:wallContacts(table),cadence,pace:hold.pace,
     get outfit(){return worn},
-    toggleDance:groove.toggle,get dancing(){return groove.active},get travel(){return groove.travel},
+    toggleDance:groove.toggle,playDance:groove.play,get danceName(){return groove.current},
+    get dancing(){return groove.active},get travel(){return groove.travel},
     flipDance:groove.flip}
   // An outfit repaints the colours as cut, once, when it changes. The
   // first change keeps a copy of them; until then the figure is untouched.
@@ -130,11 +131,16 @@ export function makePlayer(asset, shared = {}, look = {}) {
     hold.restore()
     animate(t,dt,speed,reset,action)
     // G: dance in place. Any step, jump or swing hands the figure back.
-    if(groove(dt,!action || action.mode==='ground',speed,reset)) root.updateMatrixWorld(true)
+    const dancing=groove(dt,!action || action.mode==='ground',speed,reset)
+    if(dancing) root.updateMatrixWorld(true)
     follow(dt,reset,uniforms.curlLag.value)
-    // The tick the dance hands the motor its half turn is a new drawing:
-    // a held pose would face the old way for a frame.
-    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : null))) root.updateMatrixWorld(true)
+    // A dance holds the whole figure between drawings: the hips move on every
+    // beat, and a body held above live hips would shake against them. Only
+    // a glide keeps its feet live, as they slide along the floor. The tick
+    // the dance hands the motor its half turn is a new drawing: a held pose
+    // would face the old way for a frame.
+    const still=dancing && !groove.travel
+    if(hold.apply(t,dt,reset,action,feet.stunt || (groove.turned ? 'turn' : still ? 'dance' : null))) root.updateMatrixWorld(true)
     const velocity = action?.velocity || where.set(0,0,speed).applyAxisAngle(up,root.rotation.y)
     draft.lerp(velocity,reset ? 1 : 1-Math.exp(-dt*13))
     uniforms.flow.value.copy(draft).applyAxisAngle(up,-root.rotation.y)
