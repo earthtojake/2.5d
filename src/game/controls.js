@@ -4,11 +4,18 @@ import { gamepad } from './input/gamepad.js'
 
 const shortcuts = {
   KeyP:'togglePause', Escape:'togglePause', Slash:'togglePause',
-  KeyR:'reset', KeyV:'reset', KeyF:'face', KeyT:'face', KeyH:'hide'
+  KeyR:'reset', KeyV:'reset', KeyF:'face', KeyT:'face', KeyH:'hide', KeyM:'toggleMap',
+  // The radio, on the keys an open-world game uses for it.
+  Period:'radioNext', Comma:'radioBack'
 }
 const actions = {
-  KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive'
+  KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive',
+  // The fight, four keys under the right hand: Strike, Evade, Web and
+  // Focus above them. Held, not tapped: the fight reads its own presses,
+  // and a held Strike becomes a launcher.
+  KeyJ:'attack', KeyK:'dodge', KeyL:'web', KeyI:'finisher'
 }
+const fightKeys = ['attack','dodge','web','finisher']
 const directions = new Set([
   'KeyW','KeyA','KeyS','KeyD','KeyC','ShiftLeft','ShiftRight',
   'ArrowLeft','ArrowRight','ArrowUp','ArrowDown'
@@ -46,7 +53,7 @@ export function controls(canvas, config) {
   // `assist` and `haptics` are a touch screen's two settings: the view that
   // looks after itself, and the pulse under a pressed button.
   const state = { paused:false, sound:false, night:false, hide:false, boundary:false, summit:false,
-    board:false, quality:'auto', assist:false, haptics:false }
+    quality:'auto', assist:false, haptics:false }
   // The saved settings, so the first frame does not announce them.
   state.sound = !!config.sound?.on
   state.assist = !!config.assist?.on
@@ -55,6 +62,7 @@ export function controls(canvas, config) {
   const jump = button(), grip = button(), dive = button()
   let gripWins = false
   const held = {jump, grip, dive}
+  for (const key of fightKeys) held[key] = button()
   const ui = overlay(on, state, invoke, !!config.haptics?.able)
   const pointer = pointers(on, canvas, state, held, ui, invoke, role=>config.haptics?.tap(role))
   const pad = gamepad(on, state, held, ui, invoke)
@@ -81,14 +89,6 @@ export function controls(canvas, config) {
       return
     }
     const typing = e.isComposing || e.target.isContentEditable || e.target.matches?.('textarea, input, select')
-    // Tab opens and closes the leaderboard. Shift+Tab, and Tab in a text
-    // field, still move focus.
-    if (code === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !typing) {
-      e.preventDefault()
-      reset()
-      if (!e.repeat) invoke('leaderboard')
-      return
-    }
     // OS shortcuts can swallow keyup, particularly on macOS.
     if (code === 'Tab' || e.metaKey || e.altKey) return reset()
     if (e.defaultPrevented || typing) return
@@ -112,9 +112,7 @@ export function controls(canvas, config) {
 
   function reset() {
     keys.clear()
-    grip.reset()
-    jump.reset()
-    dive.reset()
+    for (const key in held) held[key].reset()
     gripWins = false
     pointer.reset()
     pad.reset()
@@ -151,7 +149,10 @@ export function controls(canvas, config) {
     // dive. Honour the new press before the previous finger lifts.
     if (swing && !gripped) gripWins = true
     else if (plunge && !diving) gripWins = false
+    const fight = {}
+    for (const key of fightKeys) fight[key] = held[key].tick()
     return {
+      ...fight,
       x:x/length, y:y/length,
       walk:keys.has('KeyC'),
       run:keys.has('ShiftLeft') || keys.has('ShiftRight') || pointer.run || pad.run,

@@ -93,6 +93,8 @@ function fakeAudio(){
     decodeAudioData(file){return Promise.resolve({duration:0,stereo:file.byteLength===2})}
     createGain(){return node({gain:param()})}
     createChannelMerger(){return node()}
+    // The radio's duck listens to the effects: here, silence.
+    createAnalyser(){return node({fftSize:0,getFloatTimeDomainData(a){a.fill(0)}})}
     createBufferSource(){
       const ctx=this
       return node({playbackRate:param(),stop(){},start(when,offset){

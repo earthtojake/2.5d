@@ -2,6 +2,7 @@
 import { clips, river, rose, rosePitch } from './clips.js'
 import { services, pitch, railY, trains, halt, period } from '../world/rail/route.js'
 import { sailings } from '../world/river/lines.js'
+import { cueFight } from './fight.js'
 import { rests as perches } from '../world/loft/flight.js'
 
 // The score runs in half-time at 144, in sixteen eight-bar phrases.
@@ -237,14 +238,14 @@ export function createScene() {
   let previous = -Infinity, step = 0, steps = [], hits = []
   let lastMode, lastHand, lastAge, lastMark, cast = 0, lift = 0, drums = 0
   let lastAct, lastVy = 0, swoop = -Infinity, scrape = 0
-  let flutter = -Infinity
+  let flutter = -Infinity, heard = 0
   let sleeve = 0, travel = 0
   let entry = -Infinity, lastStroke = -Infinity
   const ships=[]
   const disturbed = new Map()
   return function cue({ t,scoreTime,x,y=0,z,yaw=0,foot=0,speed=0,wind=.5,
     mode='ground',age=0,impact=0,vy=0,hand=0,tension=0,mark=0,borough=false,
-    crossing=false,stroke=0,immersion=0,splash=0,splashAge=Infinity,act=null,peak=0,placed=true }, submit) {
+    crossing=false,stroke=0,immersion=0,splash=0,splashAge=Infinity,act=null,peak=0,placed=true,fight=null }, submit) {
     const cos = Math.cos(yaw), sin = Math.sin(yaw)
     const swim = mode==='swim'
     const submerged = crossing ? clamp((immersion-.81)*1.66) : 0
@@ -385,6 +386,7 @@ export function createScene() {
       shot('flick',0,.207,-.27*sign,1+.054*sign)
     }
     lastMark=mark
+    if (fight) heard = cueFight(fight, shot, {t,x,z,yaw}, heard)
     if (start && age<.25 && t!==previous) {
       if (lastMode==='swing') shot('release',0,.31,-.24*lastHand,1+.057*Math.sin(cast*4.2))
       const pull = clamp(speed/35)

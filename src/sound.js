@@ -1,4 +1,6 @@
 import { createScene, durations, lengths, starts, song } from './sound/scene.js'
+import { SCORE, tune, following, onAir, duck, DUCK, crackle, remembered, remember } from './sound/radio.js'
+import { stations } from './sound/stations.js'
 
 async function decode(ctx,url,seconds) {
   const response = await fetch(url)
@@ -42,6 +44,14 @@ export function createSound() {
   const on = { music:heard, effects:heard }
   let ctx, master, mix, bank, loading, last, generation=0
   let enabled = false, audible = false
+  // The radio: the station on the dial, the song playing, the songs loaded,
+  // and the bed both the score and the songs pass through, under the effects.
+  let dial = remembered(stations), song_ = null, bed, listen, ducked = 0
+  // A song that came on because the last one ended starts from its top;
+  // whoever wants to know (the radio card) hears about the change.
+  let fromTop = null, changed = null
+  const songs = new Map(), meter = new Float32Array(1024)
+  const scoreLevel = () => +(on.music && dial === SCORE)
   function stop() {
     if (!audible) return
     audible = false
@@ -49,6 +59,8 @@ export function createSound() {
     master.gain.setTargetAtTime(0,ctx.currentTime,.011)
     for (const {source} of playing.values()) source.stop(end)
     playing.clear()
+    song_?.source.stop(end)
+    song_ = null
     const fading = master
     setTimeout(()=>fading.disconnect(),130)
   }
@@ -80,13 +92,16 @@ export function createSound() {
   function set(value) {
     on.music = on.effects = value
     stored(value)
-    if (audible) for (const part in mix) mix[part].level.gain.setTargetAtTime(+value,ctx.currentTime,.011)
+    if (audible) {
+      mix.effects.level.gain.setTargetAtTime(+value,ctx.currentTime,.011)
+      mix.music.level.gain.setTargetAtTime(scoreLevel(),ctx.currentTime,.011)
+    }
     return start()
   }
   function toggle() {
     return set(!on.effects)
   }
-  // A sound made on the spot, such as the checkpoint bell: play(context, output).
+  // A sound made on the spot, such as the radio's static: play(context, output).
   function effect(play) {
     if (audible && on.effects && ctx.state === 'running') play(ctx,mix.effects.level)
   }
@@ -156,19 +171,27 @@ export function createSound() {
       master.gain.value = 0
       master.gain.setTargetAtTime(1,now,.068)
       master.connect(ctx.destination)
+      bed = ctx.createGain()
+      bed.connect(master)
+      ducked = 0
       mix = {}
       for (const part in on) {
         const level = ctx.createGain(), pair = ctx.createChannelMerger(2)
-        level.gain.value = +on[part]
-        level.connect(master)
+        level.gain.value = part === 'music' ? scoreLevel() : +on[part]
+        level.connect(part === 'music' ? bed : master)
         pair.connect(level)
         mix[part] = {level,pair}
       }
+      // The duck listens to the effects bus.
+      listen = ctx.createAnalyser()
+      listen.fftSize = meter.length
+      mix.effects.level.connect(listen)
       audible = true
     }
     last = state.t
     generation++
     cue(state,submit)
+    radio(state,now)
     for (const [id,voice] of playing) {
       if (voice.tick!==generation) {
         if (voice.source.loop) voice.source.stop()
@@ -176,7 +199,67 @@ export function createSound() {
       }
     }
   }
+  // Fetch and decode a song once, the first time its station is chosen.
+  function tuneIn(s) {
+    if (!songs.has(s.id)) songs.set(s.id, fetch(s.url).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b))
+      .catch(error=>{ console.warn('Could not load station',s.name,error); songs.delete(s.id) }))
+    return songs.get(s.id)
+  }
+  function radio(state,now) {
+    // Bring the music down under the effects, and a little more in a fight.
+    listen.getFloatTimeDomainData(meter)
+    let sum = 0
+    for (const x of meter) sum += x*x
+    const level = 10*Math.log10(sum/meter.length+1e-12)
+    const want = duck(level,!!state.fighting)
+    bed.gain.setTargetAtTime(10**(-want/20),now,want>ducked ? DUCK.attack : DUCK.release)
+    ducked = want
+    // Play the station on the dial, if it is a song.
+    const wanted = on.music && dial.url ? dial : null
+    if (song_ && song_.id !== wanted?.id) {
+      song_.gain.gain.setTargetAtTime(0,now,.08)
+      song_.source.stop(now+.4)
+      song_ = null
+    }
+    if (!wanted || song_) return
+    const loaded = tuneIn(wanted)
+    loaded.then(buffer=>{
+      if (!buffer || !audible || song_ || dial !== wanted || !on.music) return
+      const t = ctx.currentTime
+      const source = ctx.createBufferSource()
+      source.buffer = buffer
+      // Each song plays through once; at its end the radio goes on to the
+      // next song rather than starting this one again.
+      source.onended = () => {
+        if (song_?.source !== source) return
+        song_ = null
+        dial = following(stations,dial.id)
+        remember(dial)
+        fromTop = dial.id
+        changed?.(dial)
+      }
+      const gain = ctx.createGain()
+      gain.gain.value = 0
+      gain.gain.setTargetAtTime(1,t,.12)
+      source.connect(gain).connect(bed)
+      source.start(t,fromTop === wanted.id ? 0 : onAir(wanted.id,t,buffer.duration))
+      fromTop = null
+      song_ = {id:wanted.id,source,gain}
+    })
+  }
+  // Turn the dial: next (1) or back (-1). A burst of static between.
+  function turn(step) {
+    dial = tune(stations,dial.id,step)
+    remember(dial)
+    if (audible) {
+      mix.music.level.gain.setTargetAtTime(scoreLevel(),ctx.currentTime,.05)
+      if (on.music) crackle(ctx,master)
+    }
+    return dial
+  }
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) stop() })
   return { start, toggle, set, effect, update, get enabled(){return enabled},
-    get on(){return on.effects} }
+    get on(){return on.effects},
+    radio: { stations, get station(){return dial}, next:()=>turn(1), back:()=>turn(-1),
+      set onChange(f){changed=f} } }
 }

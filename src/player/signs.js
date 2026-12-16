@@ -87,7 +87,7 @@ export function onSigns(ctx){
   }
 
   function storefront(p,a,dt){
-    const climbing=a.mode==='wall'&&a.wall&&!a.lip
+    const climbing=(a.mode==='wall'||a.mode==='crawl')&&a.wall&&!a.lip
     if(!climbing&&(!passing||a.mode!=='jump'&&a.mode!=='air')){
       if(passing&&(a.mode==='land'||a.mode==='ground'))shift.setScalar(0)
       passing=false

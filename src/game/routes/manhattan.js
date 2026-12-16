@@ -5,7 +5,7 @@
 // leaderboard both read it.
 //
 // The movement's own version, as in course.js.
-export const physics = '2.6'
+export const physics = '2.10'
 // The key of this course's leaderboard and of its best times kept in the
 // browser: its own, apart from the other city's course.
 export const version = 'manhattan-4-p2.6'

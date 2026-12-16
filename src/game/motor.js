@@ -11,10 +11,23 @@ import { zipline, ZIP } from './motion/zip.js'
 import { tether } from './motion/tether.js'
 import { stance } from './motion/stance.js'
 import { wallRun } from './motion/wallrun.js'
+import { holds, TOUCH } from './motion/touch.js'
 
 // Bumped whenever a change to the movement would alter a timed run. Each
 // leaderboard row records the version it was set on; boards carry over.
-export const PHYSICS_VERSION = '2.6'
+export const PHYSICS_VERSION = '2.10'
+// Crawling on a wall (see research/wall-crawl.md, crawl-motion.md): slow and
+// readable, as the games keep it, and only on tall flat faces. m/s.
+//   speed   a full stick: a stride of 1.2 m at 1.25 a second, the most a
+//           hand-over-hand crawl can carry without a limb snapping
+//           through its swing
+//   slow    holding walk (C)
+//   down    the share of either kept going down, where the feet lead blind
+//   push    how fast the crawl picks up or sheds speed (m/s²), so a start
+//           or stop is a shove off planted limbs rather than a jump
+//   hop     a jump off: out from the wall, up, and along it with the stick
+//   leap    a cast off the wall: out and up, for the line to catch
+export const CRAWL = {speed:1.5, slow:.75, down:.8, push:8, hop:{out:9,up:7,along:4}, leap:{out:12,up:9}}
 
 const G = 23.5
 const { clamp } = MathUtils
@@ -68,6 +81,9 @@ export function createMotor(ctx) {
   const overhead = new Vector3(), blockedCourse = new Vector3(), into = new Vector3()
   let pushOff, shoulder, lastYaw, lastPitch, aiming, stepDown
   let blocked, apex, braced, heldDive, dropping, faceTime, lastFace
+  // The crawl's speed across and up the face, and which way the stick's
+  // right runs along it (kept through a corner, where the view lags).
+  let crawlSide = 0, crawlUp = 0, crawlFacing = 1
   let support, grace, buffer, leapTime, wallWait, lastJump, lastGrip, pushing, recast, toe
   let line, tapped, eta, slide, landed, flicked, level, stalled
   let flick, flickAge, flickTry, view, viewHold, settle, settleYaw, lastView, drift, coast, cling, snag, crest, shove
@@ -100,7 +116,12 @@ export function createMotor(ctx) {
     stepDown = false
     if (name !== 'jump') pushOff = shoulder = null
     if (name !== 'wall') action.lip = null
-    if (name !== 'wall' && name !== 'vault') action.wall = action.ironwork = null
+    if (name !== 'wall' && name !== 'vault' && name !== 'crawl') action.wall = action.ironwork = null
+    if (name !== 'crawl') {
+      action.gait = 0
+      action.face = null
+      crawlSide = crawlUp = 0
+    }
     if (name !== 'land' && name !== 'swim') action.impact = 0
     if (name !== 'vault') action.rise = action.crest = 0
     action.mode = name
@@ -747,11 +768,23 @@ export function createMotor(ctx) {
       v.x = launch.x-action.ironCast.x*back
       v.z = launch.z-action.ironCast.z*back
     }
-    const speedIn = flat(v)
+    const speedIn = flat(v), fall = Math.max(0,-v.y)
     const {support:floor,side,impact,head} = feet.move(p,v,dt,false,steering > .05 ? heading : null,grip)
     if (shoulder || pushOff && side && !grip) v.x = v.z = 0
     toe = !!side && side.s.maxY-p.y < 1.2
     if (side || head) rope.cancel()
+    // A wall met square on at speed is run up on that speed first.
+    const free = !grip && !dive && !head && !floor && !rising
+    const scrambled = free && scramble(side,speedIn)
+    // Flying into a tall building, run not held, the hands take it and crawl,
+    // but only when meant: see touch.js. A glance along the face or down it,
+    // or a brush, keeps its speed, and the line in hand rides the wall as it
+    // always has.
+    if (side && free && !scrambled && !coast && !input.run && !dropping && wallWait <= 0 &&
+        holds(side.speed,speedIn,-intent.x*side.nx-intent.z*side.nz,fall) && walls.stick(side)) {
+      stuck(side.speed)
+      return
+    }
     if (grip && head) {
       blocked = true
       overhead.copy(p)
@@ -765,7 +798,7 @@ export function createMotor(ctx) {
       const prior = action.anchor
       if (ascent.enter(side,heading,input.run) && (prior !== action.anchor || !prior))
         mode(action.anchor ? 'swing' : 'air')
-    } else if (!grip && !dive && !head && !floor && !rising && !scramble(side,speedIn)) {
+    } else if (free && !scrambled) {
       if (crest > 0 && side && intent.lengthSq() < .01 &&
           catchWall(side,false,false,into.set(-side.nx,0,-side.nz))) {
         crest = 0
@@ -776,7 +809,7 @@ export function createMotor(ctx) {
       // the stick is doing short of pulling away. Above swinging speed
       // the wall is only brushed, as before.
       if (side && !coast && !action.anchor && !input.grip && !blocked && !dropping && wallWait <= 0 && buffer <= 0 &&
-          side.speed < .7*speedIn && runner.start(side,heading,intent.lengthSq() < .0025,speedIn,false)) {
+          side.speed < TOUCH.glance*speedIn && runner.start(side,heading,intent.lengthSq() < .0025,speedIn,false)) {
         grace = 0
         mode('air')
         move('wallrun')
@@ -831,7 +864,7 @@ export function createMotor(ctx) {
   // A wall met square on at speed, with no line in hand, is run up on
   // the speed brought to it rather than stopping the flight dead.
   function scramble(side,speed) {
-    if (!side || blocked || action.anchor || side.speed < 12 || side.speed < .7*speed) return false
+    if (!side || blocked || action.anchor || side.speed < 12 || side.speed < TOUCH.glance*speed) return false
     into.set(-side.nx,0,-side.nz)
     if (intent.dot(into) < -.2 || !ascent.enter(side,into,false,true)) return false
     coast = true
@@ -1023,6 +1056,11 @@ export function createMotor(ctx) {
       }
       if (floor && walls.covering()) pushing = .1
       mode(floor ? 'ground' : 'air')
+    } else if (action.mode === 'wall' && !action.lip && (intent.lengthSq() < .01 || input.walk) && walls.crawlable()) {
+      // Let go of the stick on a tall face, or hold walk: stay on it and crawl.
+      cling = 0
+      v.set(0,0,0)
+      mode('crawl')
     } else if (cling > 0 && action.mode === 'wall' && intent.lengthSq() < .01) {
       cling -= dt
       v.set(0,0,0)
@@ -1035,6 +1073,73 @@ export function createMotor(ctx) {
     else if (!walls.ascend(dt,intent,input.dive ? 0 : G)) {
       mode('air')
       wallWait = .19
+    }
+  }
+
+  // Caught on a face: the line goes, the speed into the wall is spent in the
+  // catch (the pose takes it), and the crawl holds on from here.
+  function stuck(speed) {
+    ascent.clear()
+    rope.release()
+    endLine()
+    v.set(0,0,0)
+    const out = action.wall
+    motor.yaw = Math.atan2(-out.x,-out.z)
+    mode('crawl')
+    action.wall = out
+    action.impact = Math.min(1,speed/30)
+  }
+
+  // On the wall for as long as you like. The stick moves you on the face as
+  // the screen shows it, whatever the camera's angle: forward is up the wall,
+  // back is down, left and right are the screen's. Run held with the stick
+  // up hands back to the fast climb. Jump hops off, a cast leaps off for the
+  // line, and dive lets go.
+  function crawl(dt,grip,input) {
+    const out = action.wall, across = walls.across
+    // The screen's right, on the ground, against the face's own across.
+    // Seen edge-on (round a corner, before the view comes about) keep the
+    // last answer, so holding the stick carries on the same way.
+    const view = -forward.z*across.x+forward.x*across.z
+    if (action.age === 0 || Math.abs(view) > .35) crawlFacing = Math.sign(view) || crawlFacing
+    const facing = crawlFacing
+    const x = input.x || 0, y = input.y || 0, push = Math.min(1,Math.hypot(x,y))
+    const length = Math.hypot(x,y) || 1
+    const side = facing*x/length*push, up = y/length*push
+    if (buffer > 0 || grip) {
+      const off = grip ? CRAWL.leap : CRAWL.hop
+      v.copy(out).multiplyScalar(off.out)
+      if (!grip) v.addScaledVector(across,side*off.along)
+      motor.yaw = Math.atan2(out.x,out.z)
+      takeOff(off.up)
+      wallWait = .3
+      return
+    }
+    if (input.dive && !heldDive) {
+      dropping = true
+      v.set(out.x*2,-3,out.z*2)
+      mode('air')
+      wallWait = .35
+      return
+    }
+    if (input.run && up > .5) return mode('wall')
+    const pace = (input.walk ? CRAWL.slow : CRAWL.speed)*(up < 0 ? 1+(CRAWL.down-1)*-up/Math.hypot(side,up) : 1)
+    // Ease toward the stick's speed: a hard start or stop would move the
+    // planted hands and feet against the brick in one frame.
+    const ds = side*pace-crawlSide, du = up*pace-crawlUp, change = Math.hypot(ds,du), most = CRAWL.push*dt
+    const k = change > most ? most/change : 1
+    crawlSide += ds*k
+    crawlUp += du*k
+    const where = walls.crawl(dt,crawlSide,crawlUp)
+    if (where !== 'crawl') crawlSide = crawlUp = 0
+    action.gait = where === 'crawl' ? Math.hypot(crawlSide,crawlUp)/CRAWL.speed : 0
+    action.face = walls.face()
+    motor.yaw = Math.atan2(-out.x,-out.z)
+    if (where === 'top') mode('wall')
+    else if (where === 'ground' || !where) {
+      v.set(0,0,0)
+      mode('air')
+      wallWait = .3
     }
   }
 
@@ -1202,7 +1307,8 @@ export function createMotor(ctx) {
       dropping = !!input.dive
     }
     if (action.wall) {
-      climb(dt,grip,input)
+      if (action.mode === 'crawl') crawl(dt,grip,input)
+      else climb(dt,grip,input)
       if (action.wall && walls.curved()) face(-action.wall.x,-action.wall.z,dt)
       platform()
       return

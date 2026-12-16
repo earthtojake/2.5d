@@ -1,5 +1,5 @@
 // Bits follow the browser's standard gamepad button order.
-const A=1, B=2, LB=1<<4, RB=1<<5, LT=1<<6, RT=1<<7, VIEW=1<<8, MENU=1<<9, RS=1<<11
+const A=1, B=2, X=1<<2, Y=1<<3, LB=1<<4, RB=1<<5, LT=1<<6, RT=1<<7, VIEW=1<<8, MENU=1<<9, LS=1<<10, RS=1<<11
 const UP=1<<12, DOWN=1<<13, LEFT=1<<14, RIGHT=1<<15
 
 // There is no polling until the browser reports a recognised standard pad.
@@ -94,7 +94,8 @@ export function gamepad(on, state, held, ui, invoke) {
     if (move || aim || down) ui.activity('controller')
     if (down & MENU) return invoke('togglePause')
     // View restarts on the summit from anywhere, a race's results card included.
-    if (down & VIEW) return invoke('reset')
+    // View opens the city map, as in an open-world game.
+    if (down & VIEW) return invoke('toggleMap')
     if (state.paused) {
       if (down & B) invoke('togglePause')
       else if (down & A) ui.navigate(0)
@@ -106,6 +107,11 @@ export function gamepad(on, state, held, ui, invoke) {
     }
     // A click of the right stick faces the race's sphere.
     if (down & RS) invoke('face')
+    // The radio: a click of the left stick tunes on; out of a fight the
+    // D-pad turns the dial either way (in one, it parries and zips).
+    if (down & LS) invoke('radioNext')
+    if (down & RIGHT) invoke('radioPadNext')
+    if (down & LEFT) invoke('radioPadBack')
     pad.x = x*move
     pad.y = -y*move
     pad.dx = -u*aim*2.8
@@ -115,6 +121,12 @@ export function gamepad(on, state, held, ui, invoke) {
     held.grip.set('pad',bits & RT)
     held.jump.set('pad',bits & A)
     held.dive.set('pad',bits & B)
+    // In a fight: X strikes, B evades (the game keeps a grounded evade
+    // from also diving), Y webs, D-pad up spends Focus.
+    held.attack?.set('pad',bits & X)
+    held.dodge?.set('pad',bits & B)
+    held.web?.set('pad',bits & Y)
+    held.finisher?.set('pad',bits & UP)
   }
 
   on(window,'gamepadconnected',e=>{

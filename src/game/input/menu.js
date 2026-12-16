@@ -1,5 +1,5 @@
 // The pause menu's card, top to bottom: the heading and Resume, the things
-// to do (Restart, the Leaderboard, and a third that opens a panel of its
+// to do (Restart, and another that opens a panel of its
 // own when the game offers one), the settings as a row of round switches,
 // and Get Updates with the author's line. The controls are shown on the
 // screen at the start, not here. Plain markup, kept apart from the page so
@@ -27,6 +27,8 @@ const title = word => word[0].toUpperCase()+word.slice(1)
 // false leaves it out where the device cannot do it.
 export const SETTINGS = [
   {do:'toggleSound', name:'Sound', show:onOff('sound','sound','muted')},
+  // Relay, the dispatcher's voice that reads out new trouble.
+  {do:'toggleRelay', name:'Relay', label:'Dispatch voice', show:onOff('relay','sound','muted')},
   {do:'toggleNight', name:'Sky', choice:true,
     show:s=>({on:!!s.night, value:s.night?'Dusk':'Sunset', icon:s.night?'moon':'sun'})},
   {do:'quality', name:'Graphics', choice:true, show:s=>({value:title(s.quality||'auto'), icon:'gauge'})},
@@ -70,7 +72,6 @@ export function markup({signup=false, state={}, device={}, mode='keys'}={}) {
         </header>
         <div class="actions">
           ${button('reset','Restart','reset','R')}
-          ${button('board','Leaderboard','trophy','Tab')}
           <button class="entry" type="button" hidden><i class="swatch"></i><span></span></button>
         </div>
         <div class="settings" role="group" aria-label="Settings">

@@ -11,19 +11,18 @@ import {cameraAssist} from './game/input/assist.js'
 import {haptics} from './game/input/haptics.js'
 import {study} from './study.js'
 import {playStats} from './game/stats.js'
-import {raceAttempts} from './game/attempts.js'
-import {course as chosen} from './game/routes/chosen.js'
 import {lookOf} from './game/look.js'
 import {perf} from './perf.js'
 import {graphics} from './graphics.js'
 import {vitals} from './vitals.js'
-import {leaderboard,ownBest} from './game/routes/board.js'
-import {savedBest} from './game/routes.js'
 import {closet} from './game/closet.js'
 import {webs,swatch} from './game/fiber/webs.js'
-import {racePanel} from './game/routes/panel.js'
 import {island,remember} from './map.js'
-import {livePill,citySwitch} from './game/live.js'
+import {citySwitch} from './game/live.js'
+import {streetHud} from './game/street/hud.js'
+import {radioCard} from './sound/radio-card.js'
+import {bigMap} from './game/routes/bigmap.js'
+import {createRelay,line as relayLine,VOICES} from './game/street/relay.js'
 
 const canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -84,41 +83,45 @@ function join(who){
   return arrivals.get(who.id)
 }
 
-// The fastest finish this browser knows of: its own best splits, or its
-// best on the boards, in hundredths.
-function fastest(){
-  const times=[savedBest()?.at(-1),ownBest()].filter(t=>t>0)
-  return times.length?Math.min(...times):null
+// Street incidents this browser has cleared, kept across visits: they open outfits.
+const clearsKey='swing-clears'
+function clears(){
+  try{return Math.max(0,parseInt(localStorage.getItem(clearsKey))||0)}catch{return 0}
+}
+function cleared(){
+  const n=clears()+1
+  try{localStorage.setItem(clearsKey,String(n))}catch{/* This page only. */}
+  return n
 }
 
 function realtime(ctx,game,wardrobe){
   const sound=createSound()
   const assist=cameraAssist(),pulse=haptics()
+  const dial=radioCard(sound.radio.stations)
+  // When a song ends and the next comes on, the card shows it.
+  sound.radio.onChange=s=>dial.show(s,sound.on)
   // Sound and music are on by default. Browsers let them start on the first key or tap.
   for(const type of ['keydown','pointerdown','pointerup','touchend'])addEventListener(type,()=>{sound.start()},{capture:true})
   // Both records carry the look played in: three short ids, nothing more.
   const looking=()=>lookOf(wardrobe)
   const stats=playStats(looking)
-  const {state,race}=game
-  // One record per race attempt, beside the play counts and under their switch.
-  const attempts=raceAttempts(stats,race,()=>({course:chosen.version,physics:chosen.physics,input:ui.device,
-    assist:assist.on&&ui.device==='touch',tier:low?'low':'high',veteran:!!savedBest()}),looking)
-  // A finished run goes on the board from its results card.
-  const board=leaderboard()
-  let card=0,tabbed=false,prize=[]
+  const {state}=game
+  // The full city map (M, or View on a pad): the game holds still under it.
+  let cityMap=null
+  // Relay, the dispatcher's voice (game/street/relay.js), on its own switch.
+  const relay=createRelay()
   const actions={
+    toggleRelay(){relay.toggle();sync()},
     sound,
+    toggleMap(){
+      if(state.paused)return
+      cityMap??=bigMap({blocks:game.roam.blocks,water:game.roam.water,onToggle:()=>sync()})
+      cityMap.toggle(undefined,{run:{get zones(){return game.street.zones},motor:game.motor},hero:game.motor.position,routes:game.roam})
+    },
     toggleNight(){state.night=!state.night;sync()},
     togglePause(){
       state.paused=!state.paused
-      // Opening the menu is a moment to look for a board that was out of reach.
-      if(state.paused){stats?.idle();board.retry()}
-      // Closing the results card returns the city to free roam, with no
-      // course until a restart.
-      else{
-        tabbed=false
-        if(race.finished)race.roam()
-      }
+      if(state.paused)stats?.idle()
       sync()
     },
     quality(){gfx.cycle();sync()},
@@ -127,25 +130,17 @@ function realtime(ctx,game,wardrobe){
     haptics:pulse,
     toggleAssist(){assist.set(!assist.on);sync()},
     toggleHaptics(){pulse.set(!pulse.on);sync()},
-    board(){tabbed=false;panel.board('menu')},
-    // Tab, from play or the pause menu: the leaderboard, and Tab again to leave it.
-    leaderboard(){
-      if(!board.available)return
-      if(panel.showing){
-        panel.back()
-        if(tabbed)this.togglePause()
-      }else{
-        tabbed=!state.paused
-        if(tabbed)this.togglePause()
-        panel.board(race.finished?'results':'menu')
-      }
-    },
-    // T, a tap on the race's arrow or a click of the right stick turns the
-    // view to the sphere the race leads to.
+    // T, a tap on the arrow or a click of the right stick turns the view
+    // to what the arrow points at.
     face(){if(!state.paused)game.lens.face()},
-    // R always goes back to the summit. During a run or on its results
-    // card that clears the race too, for a clean retry from the start.
-    reset(){heard();attempts?.restart();stats?.reset();game.summit();resume()}
+    // The radio: next and back from the keys or the left stick, and from the
+    // D-pad only out of a fight, where it parries and zips instead.
+    radioNext(){dial.show(sound.radio.next(),sound.on)},
+    radioBack(){dial.show(sound.radio.back(),sound.on)},
+    radioPadNext(){if(!game.street.fight&&!state.paused)dial.show(sound.radio.next(),sound.on)},
+    radioPadBack(){if(!game.street.fight&&!state.paused)dial.show(sound.radio.back(),sound.on)},
+    // R always goes back to the summit.
+    reset(){heard();stats?.reset();game.summit();resume()}
   }
   const ui=controls(canvas,actions)
   // The Character panel, offered to the pause menu: a person, an outfit or a
@@ -183,16 +178,6 @@ function realtime(ctx,game,wardrobe){
     }
   }})
   ui.menu.offer(character)
-  const panel=racePanel({host:ui.menu.raceCard,board,view:ui.menu.view,device:()=>ui.device,
-    outfits:()=>ui.menu.openPanel('race')})
-  ui.menu.raceKeys=panel.navigate
-  board.on(e=>{if(e.type==='status')sync()})
-  board.probe()
-  // How many are playing now. A click opens the leaderboard, as Tab does.
-  const playing=livePill({async open(){
-    if(!board.available)await board.retry()
-    if(board.available&&!panel.showing)actions.leaderboard()
-  }})
   // Which city, and the way to the other. This one is the player's last.
   const switcher=citySwitch()
   if(!proof)remember()
@@ -206,32 +191,38 @@ function realtime(ctx,game,wardrobe){
     resize=refresh=false
   }
 
-  // What the race has said since the last frame.
+  // The fight's bars, the incident line and a friend's voice in your ear.
+  const streetUi=streetHud(game.street)
+  // What the streets have said since the last frame. A clear counts
+  // toward outfits, and a new one is named on screen.
   function heard(){
-    for(let news;(news=race.poll());){
-      attempts?.heard(news)
-      if(news.type==='start'){card=0;prize=[]}
-      else if(news.type==='pass'){
-        sound.effect((bell,out)=>chime(bell,out,news.index,news.last))
-        ui.rumble?.(news.last?.55:.2,news.last?.85:.5,news.last?140:65)
+    for(let news;(news=game.street.poll());){
+      if(news.type==='feel'){ui.rumble?.(...news.feel);continue}
+      streetUi.heard(news,game.t)
+      // Relay reads out new trouble, a runner and a call gone cold. Its
+      // own word on a story is captioned whether or not it speaks.
+      const said=relayLine(news,game.motor.position)
+      if(said&&relay.on){
+        relay.say(said,sound.on)
+        if(news.type!=='relay')streetUi.heard({type:'line',who:'relay',text:said},game.t)
       }
-      else if(news.type==='finish'){
-        card=game.t+.2
-        // Any finish opens what it earns, board or no board.
-        prize=wardrobe.finish(race.result.time)
-      }
+      // The people in a story are always captioned; with Relay on, voiced too.
+      if(news.type==='say')relay.say(news.text,sound.on,VOICES[news.voice]??VOICES.other)
+      if(news.type!=='cleared')continue
+      ui.rumble?.(.3,.6,90)
+      for(const set of wardrobe.cleared(cleared()))
+        streetUi.heard({type:'unlock',text:'New outfit · '+set.name},game.t)
     }
   }
 
   function resume(){
-    tabbed=false
     ui.reset()
     state.paused=false
     sync()
   }
   function sync(){
-    ui.sync({...state,sound:sound.on,assist:assist.on,haptics:pulse.on,
-      boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
+    ui.sync({...state,sound:sound.on,relay:relay.on,assist:assist.on,haptics:pulse.on,
+      boundary:game.motor.action.boundary,quality:quality.mode})
     sound.update(game.listen())
     pending=0;lastStep=prev=performance.now()
     refresh=true
@@ -253,8 +244,9 @@ function realtime(ctx,game,wardrobe){
     now=Math.max(now,prev)
     const elapsed=(now-prev)*.001
     prev=now
-    if((state.paused||!elapsed)&&!refresh&&!resize)return
-    if(!state.paused)pending+=Math.min(elapsed,12*beat)
+    const still=state.paused||!!cityMap?.open
+    if((still||!elapsed)&&!refresh&&!resize)return
+    if(!still)pending+=Math.min(elapsed,12*beat)
     // Rounded timestamps can alternate missed and double ticks at 60 Hz.
     // Within 1 ms of a tick, favour a regular cadence and carry the error.
     const span=(now-lastStep)*.001
@@ -277,7 +269,6 @@ function realtime(ctx,game,wardrobe){
       game.step(input,ui.look(beat))
       ui.feel?.(game.motor.action)
       stats?.step(input,ui.device,game.motor.action,game.challengeOn,game.finished,beat,clock)
-      attempts?.step(!!(input.x||input.y||input.jump||input.grip||input.dive),beat)
       pending-=beat
       n++
       if(sound.enabled)sound.update(game.listen())
@@ -290,24 +281,13 @@ function realtime(ctx,game,wardrobe){
       lastStep=now
     }
     heard()
-    // The card comes up as the finish is crossed, once its flash has cleared.
-    if(card&&!state.paused&&game.t>=card){
-      card=0
-      if(race.finished){
-        state.paused=true
-        stats?.idle()
-        panel.results(race.result,prize)
-        prize=[]
-        sync()
-      }
-    }
     if(!n&&!refresh&&!resize)return
     if(resize)fit()
     refresh=false
     ui.sync({sound:sound.on,boundary:game.motor.action.boundary})
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
-    playing.show(!state.paused&&!ui.hide)
+    streetUi.update(game.t,game.motor.position,ui.hide||state.paused,ctx.camera)
     switcher.show(!state.paused&&!ui.hide)
     frame.render=perf.now()-drawing
     if(n){
@@ -326,7 +306,7 @@ async function start(){
   const sky=new Texture(),art={east:new Texture(),flight:new Texture()}
   // Who this browser plays, their outfit and rope color, read before loading:
   // anyone but Rook brings a model of their own.
-  const wardrobe=closet({best:fastest})
+  const wardrobe=closet({cleared:clears})
   const joining=join(wardrobe.person)
   let downloaded=0,built=0,loadError
   const loading=load(n=>{
@@ -433,20 +413,3 @@ start().catch(error=>{
   failed(String(error).includes('WebGL')?
     'This scene needs a browser with WebGL 2 enabled.':'The scene could not load.',error)
 })
-
-// The cue for a checkpoint: a bright bell, a step up a five-note scale each time,
-// and a rising chord at the last one. Played with the other sounds, through out.
-const step=index=>12*Math.floor(index/5)+[0,2,4,7,9][index%5]
-function chime(bell,out,index,last){
-  const at=bell.currentTime, root=293.66, loud=last ? .55 : 1
-  const notes=last ? [0,4,7,12].map((n,i)=>[root*2**((step(index)+n-12)/12),i*.07,.9]) : [[root*2**(step(index)/12),0,.5]]
-  for(const [pitch,delay,length] of notes) for(const [type,ratio,level] of [['triangle',1,.2],['sine',2,.09],['sine',3.01,.04]]){
-    const tone=bell.createOscillator(), gain=bell.createGain()
-    tone.type=type; tone.frequency.value=pitch*ratio
-    gain.gain.setValueAtTime(0,at+delay)
-    gain.gain.linearRampToValueAtTime(level*loud,at+delay+.006)
-    gain.gain.exponentialRampToValueAtTime(.0001,at+delay+length)
-    tone.connect(gain).connect(out)
-    tone.start(at+delay); tone.stop(at+delay+length+.05)
-  }
-}

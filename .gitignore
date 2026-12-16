@@ -1,5 +1,5 @@
-# Dependencies
-node_modules/
+# Dependencies (a directory, or a link to one in a second worktree)
+node_modules
 
 # Local inputs and every generated file: the character model (out/scans/),
 # scene pack, audio, builds, screenshots and replays.

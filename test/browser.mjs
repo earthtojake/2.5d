@@ -130,7 +130,7 @@ function observe(){
 
 async function checkDelivery(page,main,responses){
   const html=await main.text()
-  assert.match(html,/<title>swingverse<\/title>/)
+  assert.match(html,/<title>Swingverse Stories<\/title>/)
   assert.doesNotMatch(html,/\/scene\/|\.(?:glb|gltf|bin|fbx)\b/i)
   assert.equal(main.headers()['x-content-type-options'],'nosniff')
   const downloaded=responses.filter(res=>blocks.includes(pathOf(res)))
@@ -213,8 +213,8 @@ async function screen(page,name){
 }
 
 const eye=page=>page.evaluate(()=>qa.eye)
-// The pause menu's own options, not the race card's buttons in the same dialog.
-const option=(page,name)=>page.locator('dialog article:not(.race) [data-do="'+name+'"]')
+// The pause menu's own options.
+const option=(page,name)=>page.locator('dialog article [data-do="'+name+'"]')
 async function pressed(page,name,value){
   assert.equal(await option(page,name).getAttribute('aria-pressed'),String(value),name)
 }
@@ -284,19 +284,16 @@ async function moves(page,send,home,jump,grip){
   await page.waitForFunction(([x,,z])=>Math.hypot(qa.eye[0]-x,qa.eye[2]-z)<.5,home)
 }
 
-// The race starts by leaving the summit roof. No key starts the clock: R only
-// puts the player back on the tower, facing the course.
+// R puts the player back on the summit; leaving it is free roam, with no
+// race clock, no rings and no leaderboard.
 async function trial(page){
   const press=key=>page.keyboard.press(key)
   await press('r')
   await onSummit(page)
-  assert(await page.locator('.ink-route .watch').isHidden(),'Clock shown before the start ring')
-  assert.equal(await option(page,'race').count(),0,'R is the one way back to the summit')
+  assert.equal(await page.locator('.ink-route .watch,.ink-live').count(),0,'A race clock or player count is shown')
   await page.keyboard.down('w')
   await page.keyboard.down('e')
   try{
-    await page.locator('.ink-route .watch').waitFor()
-    await page.waitForFunction(()=>/^0 \/ \d+$/.test(document.querySelector('.ink-route .total').textContent))
     await page.waitForFunction(()=>qa.eye[1]<440)
     const flying=await eye(page)
     assert(flying[2]<290,'Expected a leap off the summit towards the river')
@@ -304,16 +301,13 @@ async function trial(page){
     await page.keyboard.up('e')
     await page.keyboard.up('w')
   }
-  assert.notEqual(await page.locator('.ink-route time').textContent(),'0:00.00')
   await pause(page)
   await page.locator('.ink-route').waitFor({state:'hidden'})
-  assert.equal(await option(page,'board').locator('kbd').textContent(),'Tab')
+  assert.equal(await option(page,'board').count(),0,'The pause menu offers a leaderboard')
   assert.equal(await option(page,'reset').locator('span').textContent(),'Restart')
-  // During a run R restarts it: back on the tower, the clock waiting for the ring.
   await press('r')
   await page.waitForFunction(()=>!document.querySelector('dialog').open&&qa.eye[1]>459)
-  await page.locator('.ink-route .watch').waitFor({state:'hidden'})
-  log('Start ring, two rings by keyboard, timer, pause and restart passed')
+  log('Leap off the summit, pause and restart by keyboard passed')
 }
 
 // Link previews read the static HTML only: a large image, and on X a card
@@ -331,7 +325,7 @@ async function checkShare(){
       const html=await response.text(),tags={}
       for(const [,key,content] of html.matchAll(/<meta (?:name|property)="([^"]+)" content="([^"]*)">/g))tags[key]=content
       tags.canonical=html.match(/<link rel="canonical" href="([^"]+)">/)?.[1]
-      assert.match(html,/<title>swingverse<\/title>/,path)
+      assert.match(html,/<title>Swingverse Stories<\/title>/,path)
       return tags
     }
     const tags=await metas('/')
@@ -339,7 +333,7 @@ async function checkShare(){
     assert.match(origin,/^https:\/\/[^/]+$/,'Share origin '+origin)
     for(const key of ['description','og:title','og:description','og:type','og:image:alt','twitter:title',
       'twitter:description','twitter:image:alt'])assert(tags[key],key)
-    assert.equal(tags['og:title'],'swingverse')
+    assert.equal(tags['og:title'],'Swingverse Stories')
     assert.equal(tags['og:type'],'website')
     assert.equal(tags['og:image:width'],'1200')
     assert.equal(tags['og:image:height'],'630')
@@ -361,7 +355,7 @@ async function checkShare(){
     while(at<bytes.length&&![0xc0,0xc1,0xc2].includes(bytes[at+1]))at+=2+bytes.readUInt16BE(at+2)
     assert.deepEqual([bytes.readUInt16BE(at+7),bytes.readUInt16BE(at+5)],[1200,630])
     const manifest=await (await page.request.get(new URL('/manifest.webmanifest',root).href)).json()
-    assert.deepEqual([manifest.name,manifest.short_name],['swingverse','swingverse'])
+    assert.deepEqual([manifest.name,manifest.short_name],['Swingverse Stories','SV Stories'])
     // Every icon is an opaque PNG of its stated size; favicon.ico holds 16, 32 and 48 px.
     const png=async path=>{
       const bytes=await (await page.request.get(new URL(path,root).href)).body()
@@ -443,7 +437,7 @@ async function visit(touch){
     await page.addInitScript(observe)
     const main=await page.goto(root.href)
     assert(main.ok())
-    assert.equal(await page.title(),'swingverse')
+    assert.equal(await page.title(),'Swingverse Stories')
     await page.waitForFunction(()=>document.querySelector('#dawn.ready,#dawn.error'))
     assert.deepEqual(errors,[])
     assert.equal(await page.locator('#dawn-message').textContent(),'')
@@ -455,15 +449,16 @@ async function visit(touch){
     // followed the bar to the end.
     assert.equal(await page.evaluate(()=>qa.percent),undefined,'The percentage parted from the bar')
     assert.equal(await page.locator('#dawn-percent').textContent(),'100%')
-    assert.equal(await page.locator('#dawn-title').textContent(),'swingverse')
+    assert.equal(await page.locator('#dawn-title').textContent(),'Swingverse Stories')
     assert.equal(await page.locator('#dawn').getAttribute('data-type'),'ready')
     assert.equal(await page.locator('#poster,#open-full').count(),0,'Poster or full-game link shown outside a frame')
     assert.equal(await page.locator('a[href]:not(.credit a),img,.mark,.logo,.watermark').count(),0)
-    // The only links: the author's line in the pause menu and the race card,
-    // with the game's source beside it.
+    // The only links: the author's line in the pause menu, with the game's
+    // source beside it.
     assert.deepEqual(await page.locator('.credit a').evaluateAll(links=>links.map(a=>[a.href,a.target,a.rel,a.textContent])),
-      [0,1].flatMap(()=>[['https://x.com/earthtojake','_blank','noopener','Made by @earthtojake'],
-        ['https://github.com/earthtojake/swingverse','_blank','noopener','Code on GitHub']]))
+      [0].flatMap(()=>[['https://x.com/haashirmd','_blank','noopener','Swingverse Stories by @haashirmd'],
+        ['https://github.com/earthtojake/swingverse','_blank','noopener','Based on swingverse by @earthtojake'],
+        ['https://github.com/haze007/swingverse-stories','_blank','noopener','Code on GitHub']]))
     assert.doesNotMatch(await page.locator('body').innerText(),/\bundefined\b|\bNaN\b/)
     await page.locator('.ink-controls.'+(touch?'touch':'keys')).waitFor()
     const script=assets.find(p=>p.endsWith('.js')&&front.includes(p))
@@ -509,8 +504,10 @@ async function desktop(page,responses){
   assert(await page.locator('.play .pause').isVisible())
   // Sound and music are on by default and start with the first key.
   await page.waitForFunction(()=>qa.audible())
+  // The score and the city bank. Radio songs (out/radio/) load only when tuned to.
+  const banks=p=>/^\/assets\/(rooftops|crossings)-[\w-]+\.mp3$/.test(p)
   assert.deepEqual(responses.map(pathOf).filter(p=>p.endsWith('.mp3')).sort(),
-    assets.filter(p=>p.endsWith('.mp3')).sort())
+    assets.filter(banks).sort())
   log('Both MP3s decoded and playing from the first key')
   await pause(page)
   await page.waitForFunction(()=>!qa.voices.size)
@@ -527,18 +524,18 @@ async function desktop(page,responses){
   // The menu lists no controls: the strip at the start shows them, and
   // points here as the menu. No panel is offered, so two actions.
   assert.equal(await page.locator('dialog dl,dialog .more').count(),0)
-  assert.match(await page.locator('.play .cue .keys').textContent(),/Esc\s*Menu/)
-  assert.doesNotMatch(await page.locator('.play .cue .keys').textContent(),/Restart|to look|Zip|Middle click/)
-  assert.match(await page.locator('.play .cue .keys').textContent(),/F\s*Face checkpoint/)
+  assert.match(await page.locator('.play .cue .keys:not(.second)').textContent(),/Esc\s*Menu/)
+  assert.doesNotMatch(await page.locator('.play .cue .keys:not(.second)').textContent(),/Restart|to look|Zip|Middle click/)
+  assert.match(await page.locator('.play .cue .keys:not(.second)').textContent(),/F\s*Face target/)
   // While paused the strip shows again, below the card and clear of it,
   // without Esc: the card's Resume shows that key. A frame this low has no
   // room for it under the card.
-  const held=page.locator('dialog .cue .keys')
+  const held=page.locator('dialog .cue .keys:not(.second)')
   assert(await held.isHidden(),'A strip while paused in a low frame')
   const low=page.viewportSize()
   await page.setViewportSize({width:1280,height:720})
   assert(await held.isVisible(),'No strip while paused')
-  assert(await page.locator('dialog .cue .keys .menu-key').isHidden(),'Esc Menu on the strip while paused')
+  assert(await page.locator('dialog .cue .keys:not(.second) .menu-key').isHidden(),'Esc Menu on the strip while paused')
   const [card,strip]=[await page.locator('dialog > article').first().boundingBox(),await page.locator('dialog .cue').boundingBox()]
   assert(strip.y>=card.y+card.height,'The strip covers the card')
   await page.setViewportSize(low)
@@ -609,10 +606,14 @@ async function desktop(page,responses){
   }
   await option(page,'reset').click()
   await page.waitForFunction(()=>qa.skyNight===1&&qa.night===1&&qa.audible())
-  // B no longer switches the painted look off, and M and N are not keys:
-  // sound and the sunset are the menu's switches.
+  // B no longer switches the painted look off, and N is not a key: sound
+  // and the sunset are the menu's switches. M opens the city map, and
+  // closes it again.
   await press('b')
   await press('m')
+  await page.locator('.ink-bigmap.on').waitFor()
+  await press('m')
+  await page.locator('.ink-bigmap').waitFor({state:'hidden'})
   await press('n')
   assert.deepEqual(await page.evaluate(()=>[qa.skyNight,qa.audible()]),[1,true])
   await pause(page)
@@ -752,8 +753,7 @@ async function mobile(page){
   await page.locator('.pause').tap()
   await option(page,'reset').tap()
   await page.waitForFunction(()=>!document.querySelector('dialog').open&&qa.eye[1]>459)
-  assert(await page.locator('.ink-route .watch').isHidden(),'Clock shown before the start ring')
-  log('Touch orbit, pinch, rotation and race controls passed')
+  log('Touch orbit, pinch, rotation and restart passed')
 }
 
 // A first visit opens Manhattan on its summit and keeps it as the browser's

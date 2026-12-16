@@ -1,14 +1,18 @@
-# swingverse
+# Swingverse Stories
 
-**[Play it in your browser: swingverse.app](https://swingverse.app/)**
+By [@haashirmd](https://x.com/haashirmd). **Based on [swingverse](https://github.com/earthtojake/swingverse) by [@earthtojake](https://x.com/earthtojake)**, who built the city, the swinging, the painted look and almost everything else here. Swingverse Stories adds street stories on top: crimes and rescues with their own people, fights, wall crawling and a radio.
 
-An open-world, third-person rope-swinging game in a painterly Brooklyn at dusk. Swing between towers, dive down avenues, climb walls, ride the trains, ferries and aerial tram, and race the clock from the summit through checkpoints of light, round the city and across the bridge. The whole city is built in code and painted by custom shaders in Three.js.
+**[Play Swingverse Stories in your browser](https://swing.swingverse.workers.dev/)** · [play the original swingverse](https://swingverse.app/)
+
+A fan project inspired by open-world superhero games. It has no connection to Marvel, Sony or Insomniac, and uses none of their names, characters or art.
+
+An open-world, third-person rope-swinging game in a painterly Brooklyn at dusk. Swing between towers, dive down avenues, climb walls, ride the trains, ferries and aerial tram, and answer street crimes across the city. The whole city is built in code and painted by custom shaders in Three.js.
 
 [![Leaping off a Brooklyn rooftop at sunset](docs/screenshot.jpg)](https://swingverse.app/)
 
 [![Swinging through the city](docs/preview.webp)](https://swingverse.app/)
 
-[Watch the 30-second trailer](https://x.com/earthtojake/status/2131870709098107222)
+[Watch the original swingverse trailer by @earthtojake](https://x.com/earthtojake/status/2131870709098107222)
 
 ## Controls
 
@@ -238,7 +242,7 @@ npx wrangler d1 execute swing-play --remote --command "INSERT OR IGNORE INTO rac
 
 ## License
 
-Code and the paintings in `art/` are released under the [MIT License](LICENSE). The island's tiles in `data/island/` are derived from NYC Open Data, published by the City of New York under its [Terms of Use](https://opendata.cityofnewyork.us/overview/#termsofuse) (see [`data/island`](data/island)). The Renderpeople models are not included and remain under their publisher's license. The refused words in [`words.js`](src/game/routes/words.js) are a shortened selection, with additions, from the [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) by Shutterstock, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Code and the paintings in `art/` are released under the [MIT License](LICENSE): the original swingverse is © Thompson Labs LLC ([@earthtojake](https://x.com/earthtojake)), and the Swingverse Stories changes © Haashir ([@haashirmd](https://x.com/haashirmd)). The radio's own songs are not in this repository, and the songs you add to `out/radio/` stay yours and are never published. The island's tiles in `data/island/` are derived from NYC Open Data, published by the City of New York under its [Terms of Use](https://opendata.cityofnewyork.us/overview/#termsofuse) (see [`data/island`](data/island)). The Renderpeople models are not included and remain under their publisher's license. The refused words in [`words.js`](src/game/routes/words.js) are a shortened selection, with additions, from the [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words) by Shutterstock, used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Kai's head is built from the [ICT Face Model](https://github.com/ICT-VGL/ICT-FaceKit) (ICT-FaceKit), used under its MIT License:
 

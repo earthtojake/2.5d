@@ -88,7 +88,7 @@ export function pointers(on, canvas, state, held, ui, invoke, feel=()=>{}) {
   // cancel it where a thumb holds the game. Pointer events still arrive.
   // Buttons that act on a click (pause, the menus) are left be.
   for (const target of [canvas,...holds]) on(target,'touchstart',prevent,{passive:false})
-  // A middle click on the game faces the race's checkpoint, as F does,
+  // A middle click on the game faces what the arrow points at, as F does,
   // and is never a look: the browser's own (autoscroll, or a paste) is
   // stopped here, on the game alone. The wheel still zooms.
   on(canvas,'mousedown',e=>{

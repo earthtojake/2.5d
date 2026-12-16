@@ -1,0 +1,85 @@
+// Relay: the suit's own dispatcher, an AI voice in the ear that reads out
+// new trouble as the police scanner brings it in, with how far it is and
+// which way. Spoken by the browser's own speech (no files), shown as a
+// caption too, and only while both Sound and the Relay switch are on. The
+// switch is remembered in this browser.
+
+const KEY = 'swing-relay'
+const compass = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
+
+// The way from the hero to a spot in words. North is +z, as on the maps,
+// and east is -x (the maps put +x on the left, facing north).
+export function heading(from, to) {
+  const a = Math.atan2(-(to.x-from.x), to.z-from.z)
+  return compass[((Math.round(a/(Math.PI/4))%8)+8)%8]
+}
+
+export function distance(m) {
+  if (m >= 1000) return (Math.round(m/100)/10)+' kilometres'
+  return (Math.round(m/50)*50 || 50)+' metres'
+}
+
+// What Relay says about a new call, a runner and a call that went cold,
+// and its own word on a story (story.js): close to one, a name logged, a
+// lead to follow, what became of someone when the hero was too late.
+export function line(news, hero) {
+  if (news.type === 'scanner') {
+    const what = news.text.replace(/[.!?\s]+$/, '')
+    return `${what}. ${distance(Math.hypot(news.spot.x-hero.x, news.spot.z-hero.z))}, ${heading(hero, news.spot)}.`
+  }
+  if (news.type === 'running') return 'Suspect is on the move. Stay on them.'
+  if (news.type === 'escaped') return 'We lost that one.'
+  if (news.type === 'relay') return /[.!?]$/.test(news.text) ? news.text : news.text+'.'
+  return null
+}
+
+// How the people in a story sound when Relay voices them too: the crew
+// lower and quicker, the people saved a little higher, anyone else in
+// between. Never Relay's own voice, and never over Relay.
+export const VOICES = {
+  crew: { pitch: .7, rate: 1.14, volume: .75, polite: true },
+  victim: { pitch: 1.18, rate: 1.02, volume: .8, polite: true },
+  other: { pitch: 1.05, rate: 1, volume: .8, polite: true },
+}
+
+export function createRelay() {
+  let on = true
+  try { on = localStorage.getItem(KEY) !== 'off' } catch {}
+  let voice = null
+  const speech = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null
+  function pick() {
+    const all = speech?.getVoices?.() ?? []
+    // A clear English voice; the browser's own default otherwise.
+    voice = all.find(v => /en-GB/i.test(v.lang) && /female|serena|kate|libby|sonia|google uk/i.test(v.name)) ??
+      all.find(v => /^en/i.test(v.lang) && v.localService) ?? all.find(v => /^en/i.test(v.lang)) ?? null
+  }
+  pick()
+  speech?.addEventListener?.('voiceschanged', pick)
+
+  // `how` voices someone else in a story (VOICES): their own pitch and
+  // pace, and polite, so they wait their turn rather than cut Relay off.
+  function say(text, sound = true, how = null) {
+    if (!on || !sound || !speech || !text) return
+    if (how?.polite && (speech.speaking || speech.pending)) return
+    const u = new SpeechSynthesisUtterance(text)
+    if (voice) u.voice = voice
+    u.rate = how?.rate ?? 1.06
+    u.pitch = how?.pitch ?? .95
+    u.volume = how?.volume ?? .9
+    // A newer call cuts in over an older one.
+    if (!how?.polite) speech.cancel()
+    speech.speak(u)
+  }
+
+  return {
+    say,
+    get on() { return on },
+    toggle() {
+      on = !on
+      try { on ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, 'off') } catch {}
+      if (!on) speech?.cancel()
+      return on
+    },
+    hush() { speech?.cancel() },
+  }
+}

@@ -3,16 +3,23 @@ import { Vector3, MathUtils } from 'three'
 const { clamp, smoothstep } = MathUtils
 const VAULT = .38
 
+// A crawl hands back to the climb this far below the top of the face.
+const CRAWL_TOP = 2.2
+
 export function parkour(geo,body,p,v,action,wind) {
   const start = new Vector3(), end = new Vector3()
   const point = new Vector3(), normal = new Vector3(), across = new Vector3()
   let bypass, fireEscape, lowCanopy, ceiling, wall, crest, climb, side, kicked, short, corner, bay, back
   const facade = new Vector3()
   const kickNormal = new Vector3(), adjacent = []
+  // The crawl's turn round an outside corner (see `round`).
+  const edge = new Vector3(), from = new Vector3(), onto = new Vector3(), aim = new Vector3()
+  let rounding = 0, roundSign = 1, radius = .36
 
   function reset() {
     wall = ceiling = kicked = bay = back = bypass = fireEscape = null
     short = false
+    rounding = 0
   }
 
   // After a blocked climb, holding the same direction must let the player
@@ -727,6 +734,110 @@ export function parkour(geo,body,p,v,action,wind) {
     return false
   }
 
+  // Crawling: held to a tall flat face for as long as you like, moving
+  // across it at `sideways` and up it at `rise` m/s. The body keeps the
+  // half metre off the brick the climb keeps. Says 'top' near the top (the
+  // climb then takes over and mantles), 'ground' on reaching the street,
+  // 'edge' when held at a side edge of the face, 'crawl' otherwise, and
+  // false when there is no face to hold.
+  const crawlable = () => !!wall && !short && wall.tag === 'building' && !wall.slope && !wall.r &&
+    geo.top(wall,p.x,p.z)-p.y > CRAWL_TOP
+  // A tall flat face met in the air or on a line: hold on to it, for the
+  // crawl to take over. False for anything else (low walls, slopes, curves,
+  // moving things), which keep what they did before.
+  function stick(contact) {
+    const s = contact?.s
+    if (!s || s.tag !== 'building' || s.slope || s.r || s.dynamic) return false
+    if (geo.top(s,p.x,p.z)-p.y <= CRAWL_TOP || !geo.overlap(s,p.x,p.z,.86)) return false
+    wall = s
+    short = corner = false
+    rounding = 0
+    normal.set(contact.nx,0,contact.nz)
+    across.set(-contact.nz,0,contact.nx)
+    action.wall = normal
+    return true
+  }
+  const held = new Vector3()
+  function crawl(dt,sideways,rise) {
+    if (rounding) return round(dt,sideways,rise)
+    const gap = wall && geo.overlap(wall,p.x,p.z,.86)
+    if (!gap) return false
+    held.copy(p)
+    const into = gap.depth < .45 ? -Math.min(1.5,(.5-gap.depth)/dt) : 0
+    v.copy(across).multiplyScalar(sideways).addScaledVector(normal,into)
+    v.y = rise
+    body.move(p,v,dt,false,null,false)
+    const contact = geo.overlap(wall,p.x,p.z,.86)
+    if (!contact || contact.nx*normal.x+contact.nz*normal.z < .99) {
+      // Past a side edge of the face: round it if it is the corner of a
+      // block, otherwise stay at the edge.
+      p.x = held.x
+      p.z = held.z
+      v.x = v.z = 0
+      if (sideways && corners(sideways)) return round(dt,sideways,rise)
+      return geo.overlap(wall,p.x,p.z,.86) ? 'edge' : false
+    }
+    if (rise > 0 && geo.top(wall,p.x,p.z)-p.y < CRAWL_TOP) return 'top'
+    if (rise < 0 && body.below(p.x,p.y+.01,p.z,.06)) return 'ground'
+    return 'crawl'
+  }
+
+  // The corner ahead of a crawl along the face, if the face is a side of
+  // a plain block. The next face looks the way the body was travelling.
+  function corners(sideways) {
+    if (wall.r || wall.cos == null || wall.slope) return false
+    const c = wall.cos, q = wall.sin
+    const u = (p.x-wall.x)*c-(p.z-wall.z)*q, w = (p.x-wall.x)*q+(p.z-wall.z)*c
+    onto.copy(across).multiplyScalar(Math.sign(sideways))
+    const du = onto.x*c-onto.z*q, dw = onto.x*q+onto.z*c
+    // The corner: on the face's own line, at the end the body is heading for.
+    const alongU = Math.abs(du) > Math.abs(dw)
+    const eu = alongU ? Math.sign(du)*wall.w*.5 : Math.sign(u)*wall.w*.5
+    const ew = alongU ? Math.sign(w)*wall.d*.5 : Math.sign(dw)*wall.d*.5
+    edge.set(wall.x+eu*c+ew*q,p.y,wall.z-eu*q+ew*c)
+    from.copy(normal)
+    aim.copy(p).sub(edge).setY(0)
+    // Swing wide enough that the body's own collider (.35) clears the
+    // corner it turns about.
+    radius = Math.max(.37,aim.length())
+    rounding = Math.atan2(Math.max(0,aim.dot(onto)),Math.max(1e-3,aim.dot(from)))+1e-4
+    roundSign = Math.sign(sideways)
+    return true
+  }
+  // Rounding an outside corner of the block: the body swings about the
+  // vertical edge at the distance the crawl keeps off the brick, turning
+  // with it, and comes out on the next face of the same block.
+  function round(dt,sideways,rise) {
+    const step = Math.sign(sideways)*roundSign*Math.abs(sideways)*dt/radius
+    const angle = clamp(rounding+step,0,Math.PI/2)
+    aim.copy(from).multiplyScalar(Math.cos(angle)).addScaledVector(onto,Math.sin(angle))
+    held.copy(p)
+    v.set((edge.x+aim.x*radius-p.x)/dt,rise,(edge.z+aim.z*radius-p.z)/dt)
+    body.move(p,v,dt,false,null,false)
+    // Trim or a bevel on the corner pushes the body wider; it slides round
+    // that instead. Only a swing that gets nowhere is blocked.
+    aim.copy(p).sub(edge).setY(0)
+    const reached = clamp(Math.atan2(aim.dot(onto),aim.dot(from)),0,Math.PI/2)
+    if (Math.abs(step) > 1e-6 && Math.abs(reached-rounding) < .2*Math.abs(step) || aim.length() > radius+.25) {
+      // Something stands in the way round the corner: hold here.
+      p.copy(held)
+      v.set(0,0,0)
+      return 'edge'
+    }
+    normal.copy(from).multiplyScalar(Math.cos(reached)).addScaledVector(onto,Math.sin(reached))
+    across.set(-normal.z,0,normal.x)
+    rounding = reached
+    if (reached >= Math.PI/2-1e-3 || reached <= 0) {
+      rounding = 0
+      if (reached > 0) {
+        normal.copy(onto)
+        across.set(-normal.z,0,normal.x)
+      }
+    }
+    if (rise > 0 && geo.top(wall,p.x,p.z)-p.y < CRAWL_TOP) return 'top'
+    return 'crawl'
+  }
+
   function launch(heading,power,dt) {
     // Push across from the planted foot. Keep the shoulders below
     // the brace until the other hand has a clear line up the wall.
@@ -752,5 +863,5 @@ export function parkour(geo,body,p,v,action,wind) {
     v.copy(normal).multiplyScalar(10+5*out).addScaledVector(across,heading.dot(across)*9+side*.6)
     v.y = 12.4
   }
-  return {normal,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
+  return {normal,across,crawl,crawlable,stick,face:()=>wall,reset,canvas,covering,shelter,cornerStep,approach,launch,mount,catchWall,canVault,ascend,cross,rebound,vault,short:()=>short,curved:()=>wall?.tag === 'bay'}
 }

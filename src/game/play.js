@@ -1,3 +1,4 @@
+import {Vector3} from 'three'
 import {makePlayer} from '../player/index.js'
 import {onSigns} from '../player/signs.js'
 import {createMotor} from './motor.js'
@@ -5,8 +6,18 @@ import {createLens} from './camera.js'
 import {createFiber} from './fiber.js'
 import {createRoutes} from './routes.js'
 import {canyon} from '../render/canyon.js'
+import {createStreetLife} from './street/index.js'
+import {streetFigures} from './street/figures.js'
+import {streetBeacon} from './street/beacon.js'
 
 export const beat=1/60
+// Within this of a waypoint (ground distance) it counts as reached.
+export const WAYPOINT={reach:25}
+// On the floor (knocked down, or beaten) he lies there until the body is
+// getting up: no stick, no jump, no web, whatever is pressed. The street
+// may have let the fight go already (lost), so the body says, not it.
+export const still=input=>({...input,x:0,y:0,jump:false,jumpDown:false,dive:false,
+  grip:false,gripDown:false,gripUp:false,run:false,walk:false,whip:false,web:false})
 
 // `first` is who plays from the start, {id,asset,look}, when it is not Rook.
 export function play(ctx,asset,first){
@@ -20,12 +31,19 @@ export function play(ctx,asset,first){
   let playing=first?.id||'rook'
   let actor=build(playing,first?.asset||asset,first?.look)
   scene.add(actor.root)
+  // The red column over a street incident until you get there.
+  const beacon=typeof document!=='undefined'?streetBeacon(scene):null
   const motor=createMotor(ctx)
   ctx.actor=actor
   ctx.action=motor.action
   const lens=createLens(camera,motor,ctx)
   const fiber=createFiber(ctx)
   const routes=createRoutes(ctx)
+  // Trouble on the street, fights and the odd call from a friend.
+  const life=createStreetLife(ctx)
+  streetFigures(ctx,life)
+  let steered=false,pushUntil=-Infinity,jolt=null
+  const contact=new Vector3()
   const shade=canyon(ctx.towers??ctx.shapes,ctx.canyon)
   const standoff=onSigns(ctx)
   const state={paused:false,paint:true,night:false,summit:false}
@@ -57,6 +75,7 @@ export function play(ctx,asset,first){
     frame=0
     twilight=+state.night
     routes.reset()
+    life.reset()
     motor.reset(position,heading,start)
     actor.root.position.copy(motor.position).add(standoff(motor.position,motor.action,0))
     lens.reset(view)
@@ -69,12 +88,68 @@ export function play(ctx,asset,first){
     t=origin+(++frame)*beat
     lens.look(look)
     if(look?.locked)input.locked=true
+    // In a fight on foot, the dodge button is not also a dive, and while a
+    // strike or dodge carries the hero the stick waits.
+    const fighting=life.fight&&(motor.action.mode==='ground'||motor.action.mode==='land')
+    if(fighting&&input.dodge)input={...input,dive:false}
+    if(fighting&&steered)input={...input,x:0,y:0}
+    if(actor.fight?.downed)input=still(input)
     motor.step(t,beat,input,lens.yaw,lens.pitch)
+    const fought=life.step(t,beat,motor,input,{busy:false,playing,view:lens.yaw,camera:ctx.camera})
+    // The arrow and the map lead to the player's waypoint while one is set,
+    // else to the nearest street incident until you get there. A waypoint
+    // reached is done with: it goes, and says so once.
+    const call=life.incident
+    routes.zones(life.zones)
+    const mark=routes.waypoint
+    if(mark&&Math.hypot(mark.x-motor.position.x,mark.z-motor.position.z)<WAYPOINT.reach){
+      routes.waypoint=null
+      life.notify('Waypoint reached')
+    }
+    if(routes.waypoint)routes.aim(routes.waypoint,WAYPOINT.reach,'route')
+    else routes.aim(call&&call.state==='waiting'?call.spot:null,12)
+    beacon?.update(t,call,motor.position)
+    steered=!!fought?.lock
+    // The body plays each strike, block and dodge the fight starts.
+    if(fought)actor.fight?.heard(fought.events)
+    // On the frame a blow lands: a burst where it lands, the view jolted
+    // along it, and a heavy one also strikes the ground and holds the
+    // picture a moment (research/combat-animation.md §4.8).
+    for(const e of fought?.events??[]){
+      // A blow taken jolts the view the way it threw the hero: a shot
+      // barely, a knockdown hard.
+      if(e.type==='hurt'&&e.dir){
+        const size=e.how==='knock'?.1:e.how==='shot'?.025:e.how==='heavy'||e.how==='bat'?.07:.045
+        jolt={x:e.dir.x*size,y:-size*.5,z:e.dir.z*size}
+        continue
+      }
+      if(e.type!=='hit'||!e.foe||!e.dir)continue
+      const f=e.foe.position, high=e.part==='head'?1.62:1.18
+      contact.set(f.x-e.dir.x*.22,f.y+high,f.z-e.dir.z*.22)
+      ctx.flourish?.('burst',contact,e.heavy||e.crit?1.15:.6)
+      if(e.heavy||e.react==='ko')ctx.flourish?.('impact',contact.set(f.x,f.y+.9,f.z),e.heavy?.8:.5)
+      // The jolt grows with how much the blow matters (its hit-stop).
+      const size=e.final?.12:e.heavy?.08:e.crit?.06:(e.stop??3)<3?.03:.04
+      jolt={x:e.dir.x*size,y:-size*.4,z:e.dir.z*size}
+    }
+    if(fought?.events.some(e=>e.type==='perfect'))pushUntil=Math.max(pushUntil,t+.4)
     // A thrown corner swing asks the view to come round with it.
     if(motor.action.swivel)lens.look({dx:motor.action.swivel,locked:look?.locked})
     // Climbing the face of an awning can carry the body well away
     // from the wall. The view and the rig must share that displacement.
     actor.root.position.copy(motor.position).add(standoff(motor.position,motor.action,beat))
+    // The view frames a street fight: how far its enemies spread, and a
+    // half-second push in when a finisher or the last blow lands, held
+    // for as long as a finisher's beating goes on.
+    const brawl=life.fight
+    if(brawl){
+      let spread=0
+      for(const f of brawl.foes)if(f.live)spread=Math.max(spread,Math.hypot(f.position.x-motor.position.x,f.position.z-motor.position.z))
+      if(fought?.events.some(e=>e.type==='finisher'||e.type==='takedown'||e.type==='clear'||e.final||
+        e.type==='webhold'&&e.verb==='throw'))pushUntil=t+.5
+      if(brawl.hero?.state==='finisher')pushUntil=Math.max(pushUntil,t+.2)
+      lens.brawl={spread:Math.min(spread,14),push:t<pushUntil?1:0,jolt}
+    }else lens.brawl=null
     lens.update(beat,input,actor.root.position,routes.target,routes.onward)
     routes.step(t,beat,motor,input)
     twilight+=Math.min(beat,Math.max(-beat,+state.night-twilight))
@@ -91,7 +166,7 @@ export function play(ctx,asset,first){
       water:motor.action.water,splash:motor.action.splash,
       immersion:motor.action.immersion,splashAge:motor.action.splashAge,stroke:actor.feet.stroke??0,
       crossing:ctx.crossing===true,borough:ctx.borough===true,placed:ctx.placedSounds!==false,
-      mark:routes.mark}
+      mark:routes.mark,fight:life.said,fighting:!!life.fight}
   }
 
   function render(dt,hide=false){
@@ -101,10 +176,9 @@ export function play(ctx,asset,first){
     routes.painted(dt,ctx.canvas)
   }
 
-  // The race starts from the summit: the clock starts on leaving the roof.
+  // Play starts on the summit.
   function summit(){
-    // Look out toward the river, down at the first sphere. Keep Rook
-    // aligned with forward input.
+    // Look out over the city. Keep Rook aligned with forward input.
     const yaw=ctx.summit?.yaw??0
     reset({position:ctx.summit?.position??[94,460,294],heading:Math.PI+yaw,start:t,
       view:{yaw,pitch:.85,zoom:6.10}})
@@ -130,6 +204,6 @@ export function play(ctx,asset,first){
   }
 
   reset()
-  return {lens,get actor(){return actor},get playing(){return playing},swap,motor,step,render,reset,summit,state,listen,race:routes,web:fiber.dye,
-    get t(){return t},get challengeOn(){return routes.active},get finished(){return routes.finished}}
+  return {lens,street:life,get actor(){return actor},get playing(){return playing},swap,motor,step,render,reset,summit,state,listen,roam:routes,web:fiber.dye,
+    get t(){return t},get challengeOn(){return false},get finished(){return false}}
 }

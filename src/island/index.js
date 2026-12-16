@@ -1336,6 +1336,8 @@ export async function island(ctx,progress) {
   islandTraffic(ctx,streets)
   await progress?.(.78)
   islandPeople(ctx,streets)
+  // Street crossings, where trouble starts (game/street): on land only.
+  ctx.junctions = streets.junctions.filter(j => !ctx.waterAt(j.x,j.z)).map(j => ({x:j.x,z:j.z}))
   await progress?.(.81)
   // The regions round the start in full outline before the first frame.
   const outlining = regions.filter(r => r.state === 'loading').length

@@ -1,4 +1,4 @@
-// The pause menu's card: Restart and the Leaderboard side by side, with a
+// The pause menu's card: Restart, with a
 // place for a panel the game may offer, the settings from one list as
 // round switches, and no list of controls.
 import test from 'node:test'
@@ -15,16 +15,16 @@ const order = text => [...text.matchAll(/<button\b([^>]*)>/g)].map(([,attrs])=>
 const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)))
 
 test('the card reads: Resume, the actions, the settings, then Get Updates',()=>{
-  assert.deepEqual(order(html),['resume','reset','board','entry',...SETTINGS.map(s=>s.do)])
+  assert.deepEqual(order(html),['resume','reset','entry',...SETTINGS.map(s=>s.do)])
   const at = needle => html.indexOf(needle)
   assert(at('<header>') < at('class="actions"'))
   assert(at('class="actions"') < at('class="settings"'))
   assert(at('class="settings"') < at('class="news"'))
   assert(at('class="news"') < at('class="credit"'))
-  // Restart and the Leaderboard are alike, with their keys.
+  // Restart, with its key, and no leaderboard.
   const actions = between(html,'class="actions"','class="settings"')
   assert.match(actions,/data-do="reset"[^>]*aria-keyshortcuts="R"[\s\S]*<span>Restart<\/span><kbd>R<\/kbd>/)
-  assert.match(actions,/data-do="board"[^>]*aria-keyshortcuts="Tab"[\s\S]*<span>Leaderboard<\/span><kbd>Tab<\/kbd>/)
+  assert.doesNotMatch(actions,/Leaderboard|data-do="board"/)
   // Without SIGNUP=on there is no room for the form.
   assert(!markup({signup:false}).includes('class="news"'))
 })
@@ -88,11 +88,11 @@ test('each setting shows only to the players it is for, where the device can do 
   assert.deepEqual(SETTINGS.filter(s=>/sound|music|effects/i.test(s.do)).map(s=>s.do),['toggleSound'])
   // What each player is offered with everything the device can do.
   const shown = (mode, device) => SETTINGS.filter(s=>offered(s,mode,device)).map(s=>s.name)
-  assert.deepEqual(shown('touch',everything),['Sound','Sky','Graphics','Assist','Vibrate'])
-  assert.deepEqual(shown('touch',{pulse:false, fullscreen:true}),['Sound','Sky','Graphics','Assist'])
-  assert.deepEqual(shown('keys',{...everything, rumble:true}),['Sound','Sky','Graphics','Fullscreen'])
-  assert.deepEqual(shown('controller',{...everything, rumble:true}),['Sound','Sky','Graphics','Vibrate','Fullscreen'])
-  assert.deepEqual(shown('controller',{...everything, rumble:false}),['Sound','Sky','Graphics','Fullscreen'])
+  assert.deepEqual(shown('touch',everything),['Sound','Relay','Sky','Graphics','Assist','Vibrate'])
+  assert.deepEqual(shown('touch',{pulse:false, fullscreen:true}),['Sound','Relay','Sky','Graphics','Assist'])
+  assert.deepEqual(shown('keys',{...everything, rumble:true}),['Sound','Relay','Sky','Graphics','Fullscreen'])
+  assert.deepEqual(shown('controller',{...everything, rumble:true}),['Sound','Relay','Sky','Graphics','Vibrate','Fullscreen'])
+  assert.deepEqual(shown('controller',{...everything, rumble:false}),['Sound','Relay','Sky','Graphics','Fullscreen'])
   // The card starts as the first player sees it.
   const hidden = (card, name) => new RegExp('data-do="'+name+'"[^>]* hidden>').test(card)
   const keys = markup({state:{}, device:everything, mode:'keys'})
@@ -131,7 +131,7 @@ test('the credit ends the card: the author, and the game\'s source beside it',()
   const line = html.slice(html.indexOf('class="credit"'))
   const links = [...line.matchAll(/<a ([^>]*)>([^<]+)<\/a>/g)].map(([,attrs,text])=>[attrs.match(/href="([^"]+)"/)[1],text,attrs])
   assert.deepEqual(links.map(([href,text])=>[href,text]),
-    [['https://x.com/earthtojake','Made by @earthtojake'],['https://github.com/earthtojake/swingverse','Code on GitHub']])
+    [['https://x.com/haashirmd','Swingverse Stories by @haashirmd'],['https://github.com/earthtojake/swingverse','Based on swingverse by @earthtojake'],['https://github.com/haze007/swingverse-stories','Code on GitHub']])
   // Each opens apart from the game, without a hold on it.
   for (const [,,attrs] of links) assert.match(attrs,/target="_blank" rel="noopener"/)
   // The mark between them is not read out.

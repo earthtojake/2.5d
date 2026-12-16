@@ -4,7 +4,7 @@ import {register} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import {readFileSync} from 'node:fs'
 import {outfits,outfit,dusk,slots,tailoring,dress,restain,garment,COAT,SHOE,CUFF,NONE} from '../src/player/wardrobe.js'
-import {closet,closetKey,earned,parse,goldTime,asks} from '../src/game/closet.js'
+import {closet,closetKey,earned,parse,goldClears,asks} from '../src/game/closet.js'
 
 import {webs,web,white,plain,swatch} from '../src/game/fiber/webs.js'
 import {people,person,rook} from '../src/player/people/index.js'
@@ -74,17 +74,17 @@ test('an outfit moves the garments and leaves skin, ink, metal and the small det
   }
 })
 
-test('a finish opens one set, and a finish under 1:30.00 the gold one',()=>{
-  assert.equal(goldTime,9000)
+test('a first street clear opens one set, and ten the gold one',()=>{
+  assert.equal(goldClears,10)
   assert.deepEqual([...earned(null)],[])
   assert.deepEqual([...earned(undefined)],[])
   assert.deepEqual([...earned(NaN)],[])
   assert.deepEqual([...earned(0)],[])
-  assert.deepEqual([...earned(12345)],['finish'])
-  assert.deepEqual([...earned(9000)],['finish'])
-  assert.deepEqual([...earned(8999)].sort(),['finish','gold'])
-  assert.equal(asks.finish,'Finish the race')
-  assert.equal(asks.gold,'Finish under 1:30')
+  assert.deepEqual([...earned(1)],['finish'])
+  assert.deepEqual([...earned(9)],['finish'])
+  assert.deepEqual([...earned(10)].sort(),['finish','gold'])
+  assert.equal(asks.finish,'Clear a street incident')
+  assert.equal(asks.gold,'Clear 10 street incidents')
 })
 
 // A stand-in for localStorage.
@@ -97,13 +97,13 @@ const goldSet=outfits.find(o=>o.unlock==='gold'),finishSet=outfits.find(o=>o.unl
 const start=outfit(rook.outfit)
 const free=outfits.find(o=>!o.unlock&&o!==start)
 
-test('without a finish, the locked sets stay locked and say what they ask',()=>{
+test('without a clear, the locked sets stay locked and say what they ask',()=>{
   const store=storage()
   const c=closet({store})
   assert.equal(c.worn,start)
-  assert.deepEqual(c.list.filter(o=>!o.open).map(o=>o.ask).sort(),['Finish the race','Finish under 1:30'])
-  assert.deepEqual(c.choose(goldSet.id),{set:start,locked:'Finish under 1:30'})
-  assert.deepEqual(c.choose(finishSet.id),{set:start,locked:'Finish the race'})
+  assert.deepEqual(c.list.filter(o=>!o.open).map(o=>o.ask).sort(),['Clear 10 street incidents','Clear a street incident'])
+  assert.deepEqual(c.choose(goldSet.id),{set:start,locked:'Clear 10 street incidents'})
+  assert.deepEqual(c.choose(finishSet.id),{set:start,locked:'Clear a street incident'})
   assert.equal(c.worn,start)
   // A player who neither chooses nor earns leaves nothing behind.
   assert.deepEqual(store.data,{})
@@ -112,32 +112,32 @@ test('without a finish, the locked sets stay locked and say what they ask',()=>{
   assert.deepEqual(c.choose('nothing'),{set:free})
 })
 
-test('one finish opens its set at once, once; a sub-1:30 best the gold one',()=>{
+test('one clear opens its set at once, once; ten the gold one',()=>{
   const store=storage()
   const c=closet({store})
-  assert.deepEqual(c.finish(9000),[finishSet])
-  assert.deepEqual(c.finish(9500),[])
+  assert.deepEqual(c.cleared(1),[finishSet])
+  assert.deepEqual(c.cleared(2),[])
   assert.deepEqual(c.choose(finishSet.id),{set:finishSet})
-  assert.equal(c.choose(goldSet.id).locked,'Finish under 1:30')
-  assert.deepEqual(c.finish(8999),[goldSet])
-  assert.deepEqual(c.finish(8000),[])
+  assert.equal(c.choose(goldSet.id).locked,'Clear 10 street incidents')
+  assert.deepEqual(c.cleared(10),[goldSet])
+  assert.deepEqual(c.cleared(11),[])
   assert.deepEqual(c.choose(goldSet.id),{set:goldSet})
   assert.deepEqual(JSON.parse(store.data[closetKey]),{outfit:goldSet.id,won:['finish','gold']})
-  // Both at once on a first finish that fast.
-  assert.deepEqual(closet({store:storage()}).finish(8999),[finishSet,goldSet])
+  // Both at once when the count arrives at ten.
+  assert.deepEqual(closet({store:storage()}).cleared(10),[finishSet,goldSet])
 })
 
-test('a best this browser already has opens the sets on load',()=>{
-  assert.deepEqual([...closet({store:storage(),best:()=>12000}).won],['finish'])
-  assert.deepEqual([...closet({store:storage(),best:()=>8999}).won].sort(),['finish','gold'])
-  assert.deepEqual([...closet({store:storage(),best:()=>9000}).won],['finish'])
-  assert.deepEqual([...closet({store:storage(),best:()=>null}).won],[])
-  // The gold set chosen with a stored sub-1:30 best is worn on load.
-  const c=closet({store:storage({[closetKey]:JSON.stringify({outfit:goldSet.id})}),best:()=>8999})
+test('clears this browser already has open the sets on load',()=>{
+  assert.deepEqual([...closet({store:storage(),cleared:()=>1}).won],['finish'])
+  assert.deepEqual([...closet({store:storage(),cleared:()=>10}).won].sort(),['finish','gold'])
+  assert.deepEqual([...closet({store:storage(),cleared:()=>9}).won],['finish'])
+  assert.deepEqual([...closet({store:storage(),cleared:()=>0}).won],[])
+  // The gold set chosen with ten clears kept is worn on load.
+  const c=closet({store:storage({[closetKey]:JSON.stringify({outfit:goldSet.id})}),cleared:()=>10})
   assert.equal(c.worn,goldSet)
-  // And unlocks once earned are kept, even when the best is gone (a new course).
+  // And unlocks once earned are kept, even when the count is gone.
   const store=storage()
-  closet({store,best:()=>8999})
+  closet({store,cleared:()=>10})
   assert.deepEqual(JSON.parse(store.data[closetKey]).won.sort(),['finish','gold'])
   assert.equal(closet({store}).choose(goldSet.id).set,goldSet)
 })
@@ -159,13 +159,13 @@ test('storage: a round trip, garbage, blocked, and a stored set that is locked o
   assert.equal(closet({store:storage({[closetKey]:'{"outfit":"nothing"}'})}).worn,start)
   // A locked set stored without its unlock falls back to the default.
   assert.equal(closet({store:storage({[closetKey]:JSON.stringify({outfit:goldSet.id})})}).worn,start)
-  assert.equal(closet({store:storage({[closetKey]:JSON.stringify({outfit:goldSet.id})}),best:()=>9000}).worn,start)
+  assert.equal(closet({store:storage({[closetKey]:JSON.stringify({outfit:goldSet.id})}),cleared:()=>9}).worn,start)
   // Storage that throws, as in some private windows: the defaults, and choosing still works for the page.
   const blocked={get(){throw new Error('blocked')},set(){throw new Error('blocked')}}
-  const c=closet({store:blocked,best:()=>{throw new Error('blocked')}})
+  const c=closet({store:blocked,cleared:()=>{throw new Error('blocked')}})
   assert.equal(c.worn,start)
   assert.deepEqual(c.choose(free.id),{set:free})
-  assert.deepEqual(c.finish(8000),[finishSet,goldSet])
+  assert.deepEqual(c.cleared(11),[finishSet,goldSet])
 })
 
 test('the Outfit swatches: one a set, named, locks showing their requirement, the worn set pressed',()=>{
@@ -188,10 +188,10 @@ test('the Outfit swatches: one a set, named, locks showing their requirement, th
   })
   // The name under every swatch, and the requirement in words under a locked one.
   assert.deepEqual([...html.matchAll(/<b>([^<]+)<\/b>/g)].map(m=>m[1]),outfits.map(o=>o.name))
-  assert.deepEqual([...html.matchAll(/<small>([^<]+)<\/small>/g)].map(m=>m[1]),['Finish the race','Finish under 1:30'])
+  assert.deepEqual([...html.matchAll(/<small>([^<]+)<\/small>/g)].map(m=>m[1]),['Clear a street incident','Clear 10 street incidents'])
   assert.equal((html.match(/class="lock"/g)||[]).length,2)
   // Earned, the locks go.
-  c.finish(8000)
+  c.cleared(11)
   assert.equal((markup(c.list,c.worn.id).match(/aria-disabled|class="lock"|<small>/g)||[]).length,0)
   // Arrows: along the swatches and round the ends, a row up or down, up off the top to Back.
   assert.equal(COLUMNS,3)
@@ -245,7 +245,7 @@ test('rope colors: white first, blue by default, each named, kept with the outfi
   assert.equal(closet({store:storage({[closetKey]:'{"web":"violet","won":["finish"]}'})}).web,web('violet'))
   const old=storage({[closetKey]:'{"web":"silver","won":["finish"]}'}),e=closet({store:old})
   assert.equal(e.web,plain)
-  e.finish(8000)
+  e.cleared(11)
   assert.deepEqual(JSON.parse(old.data[closetKey]),{won:['finish','gold']})
   const html=webMarkup(webs.map(r=>({id:r.id,name:r.name,swatch:swatch(r)})),'gold')
   assert.equal((html.match(/data-web=/g)||[]).length,webs.length)

@@ -4,6 +4,7 @@ import {swimming} from './swim.js'
 import {descent} from './descent.js'
 import {hang,hangShapes} from './hang.js'
 import {flips,room as roomFor} from './tricks.js'
+import {crawlGait,strike,GAIT} from './climb.js'
 import * as T from 'three'
 import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix } from './atelier.js'
 
@@ -80,10 +81,15 @@ export function acrobat({rig,root,uniforms}) {
       .applyQuaternion(joints['foot'+k].q.clone().invert())
   }
 
+  // The web-shooter sign on the line hand as a line goes out: middle and
+  // ring fingers folded to the palm, the others straight.
+  let thwip=0, thwipSide=1
+  const thwipped={index:0,middle:1,ring:1,pinky:0,thumb:0}
   function fingers(side,grip) {
     const k=key(side)
     for(const [digit,open,closed,spread] of digits) {
-      const curl=mix(open,closed,grip)
+      let curl=mix(open,closed,grip)
+      if(thwip && side===thwipSide) curl=mix(curl,thwipped[digit] ? closed*1.05 : open,thwip)
       for(let j=1;j<=3;j++) {
         const {b,local}=joints[digit+'_0'+j+k]
         b.quaternion.copy(local).multiply(roll(curl*knuckles[j]))
@@ -144,6 +150,11 @@ export function acrobat({rig,root,uniforms}) {
   // The hand takes the load first. A delayed copy of strand tension drives
   // the pelvis, so a fast catch lifts the shoulder before the knees react.
   let carried=0, lastBend=0, arrest=0, drawTime=0, wrap=0
+  // The trough kick (research/swing-feel-audit.md, change 1): a full-speed
+  // pump of the legs fired so its peak lands at the bottom of the arc, from
+  // the time the pendulum still needs to get there. Once a pass.
+  const KICK = {length:.3, cap:45}
+  let kickAt=-Infinity, kicked=false, lastSwingAge=0, tailPhase=0, kickNow=0
   function switchLead(beat) {
     return beat.links && beat.variation>(beat.style===3 ? .75 : .5)
       && (beat.style===0 || beat.style===1 || beat.style===3)
@@ -158,7 +169,23 @@ export function acrobat({rig,root,uniforms}) {
     const stretch=arrest*(1-smooth(.19,.61,catchTime))
     const up=smooth(-4-57*stretch,22+18*stretch,v.y)
     const speed=smooth(7,43,v.length())
-    const snap=sin(PI*sat(age/.49))
+    // Where the body is on the arc: the line's angle back from straight
+    // down (positive before the bottom), the rope's length and the speed
+    // across it give the time left to the trough.
+    const swingDt=age>lastSwingAge ? min(.05,age-lastSwingAge) : 0
+    if(age<lastSwingAge) kicked=false, kickAt=-Infinity
+    lastSwingAge=age
+    const ropeLength=max(2,anchor.length())
+    const toTrough=Math.atan2(line.z,line.y)
+    const across=Math.abs(v.z*line.y-v.y*line.z)
+    const eta=toTrough>0 && v.z>0 ? toTrough*ropeLength/max(1,across) : Infinity
+    if(!kicked && age>.08 && eta<=KICK.length/2) kicked=true, kickAt=age
+    if(kicked && toTrough>.35 && age-kickAt>KICK.length) kicked=false
+    const kickT=(age-kickAt)/KICK.length
+    // Fast up, held through the bottom, eased out: peak at the middle.
+    const kick=kickT>=0 && kickT<=1 ? sin(PI*kickT)**.7 : 0
+    kickNow=kick
+    const snap=max(kick,.6*sin(PI*sat(age/.3))*(1-sat(age/.3)))
     const tight=smooth(.13,.9,carried)
     const jerk=sat((load-carried)*2.38)
     const hang=smooth(.19,.59,age)*(1-tight)
@@ -169,7 +196,9 @@ export function acrobat({rig,root,uniforms}) {
     const arc=sin(PI*pass)
     const sweep=smooth(.04,.43,age)
     const accent=beat.variation*2-1
-    const tail=sin(age*4.1+beat.variation*PI)
+    // The trailing sway runs at the pendulum's own rate, not a clock.
+    tailPhase+=swingDt*clamp(across/ropeLength,1.5,7)
+    const tail=sin(tailPhase+beat.variation*PI)
     const high=load+.35*jerk
     const depth=smooth(.9,.26,line.y)
     let lean=line.z*48-10*up+8*(1-catchUp)+12*hang-12*crest
@@ -187,6 +216,14 @@ export function acrobat({rig,root,uniforms}) {
     let reach=-49-6*snap+6*tail-9*hang+64*crest
     let spread=63+10*up+9*(1-catchUp)-9*hang+10*tight-21*crest
     let elbow=19+20*snap+10*hang+16*crest, cross=12-13*hang+6*crest
+    // The kick: hips from tucked back to well forward, knees from folded to
+    // nearly straight, the legs together; the chest answers back a little.
+    longLift+=58*kick
+    longKnee-=22*kick
+    shortLift+=14*kick
+    shortKnee-=92*kick
+    longOpen-=8*kick
+    lean-=9*kick
 
     // Each take has a different line of action throughout the swing.
     // The lead foot affects the opening and the loading of both knees.
@@ -911,7 +948,10 @@ export function acrobat({rig,root,uniforms}) {
   }
 
   let cycle=0
-  function wall(age,dt,first,v,beat,lip) {
+  // `gait` scales the stride: 1 on the climb; on the crawl, the share of
+  // full crawl speed, so a still crawl holds the upright climber's perch
+  // (knees under the hips, hands at head height, body close to the wall).
+  function wall(age,dt,first,v,beat,lip,gait=1) {
     // Spring back, trailing the feet until there is a wall to push on.
     const extend=lip ? smooth(0,.149,lip.time)*(lip.shelf ? 1 : smooth(.69,1.41,lip.above)) : 0
     const trail=lip ? smooth(0,.142,lip.time)*smooth(-.12,.57,lip.above) : 0
@@ -928,7 +968,7 @@ export function acrobat({rig,root,uniforms}) {
     const wide=beat.style===4 ? 1 : 0
     const rate=TAU*(2.55+.42*high+.081*dash+.04*Math.abs(cross)+.158*beat.variation)
     if(first) cycle=(beat.foot>0 ? 0 : PI)+rate*age+1.21*(beat.variation-.5)
-    else cycle+=rate*dt
+    else cycle+=rate*dt*gait
     const drive=sin(cycle), press=cos(cycle)
     const sweep=sin(cycle+.31), pull=cos(cycle+.31)
     beat.plant=press<0 ? 1 : -1
@@ -1022,6 +1062,221 @@ export function acrobat({rig,root,uniforms}) {
     furrow=-.38
     drag=-.54*drive-.29*cross
     jolt=-.48-.21*accent-.17*high
+  }
+
+  // The wall crawl (research/crawl-motion.md). The gait planner in climb.js
+  // pins each held pad to the brick in the world from touchdown to lift-off
+  // and swings the others on to their next holds; this turns its pads and
+  // weight shift into a pose. A limb is solved, its pad found through the
+  // bones as drawn, then solved again aimed off by the miss, so a held pad
+  // stays put to the millimetre however the body moves over it.
+  const crawler=crawlGait()
+  // The offline capture build can read the planner and each limb's miss.
+  const crawlMiss=[0,0,0,0]
+  if(typeof __CAPTURE__!=='undefined' && __CAPTURE__) globalThis.crawlProbe={state:crawler.state,miss:crawlMiss}
+  const padBones=[], padPoints=[]
+  for(const side of [1,-1]) {
+    const k=key(side), ball=joints['ball'+k]
+    padBones.push('ball'+k)
+    padPoints.push(joints['foot'+k].p.clone().add(V(-side*.007,-.078,.218)).sub(ball.p)
+      .applyQuaternion(ball.q.clone().invert()))
+  }
+  for(const side of [1,-1]) {
+    padBones.push('middle_02'+key(side))
+    padPoints.push(V(.025,.009,0).multiplyScalar(side))
+  }
+  const legSpan=[1,-1].map(side=>{
+    const k=key(side)
+    return {upper:joints['upperleg'+k].p.distanceTo(joints['lowerleg'+k].p),
+      lower:joints['lowerleg'+k].p.distanceTo(joints['foot'+k].p)}
+  })
+  function padAt(i,out) {
+    out.copy(padPoints[i])
+    for(let joint=joints[padBones[i]];joint.parent;joint=joint.parent)
+      out.applyQuaternion(joint.b.quaternion).add(joint.b.position)
+    return out
+  }
+  const toWorld=new T.Matrix4(), toBody=new T.Matrix4(), turnBody=Q()
+  const rootAt=V(), plane={normal:V(),offset:0}, brick=V(), brickNormal=V(), probe=V(), inward=V()
+  const found=[V(),V(),V(),V()], targets=[V(),V(),V(),V()], miss=V(), landing=V()
+  const wrists=[null,null,V(.02,.1,.06),V(-.02,.1,.06)]
+  const elbows=[V(),V()], elbowGoal=V(), reachOut=V()
+  let heading=0, rising=0
+  // The free angles of each limb: the turn of a knee about its leg, the
+  // rock of a foot, the roll of a palm. The pads pin where each limb ends,
+  // not these, so each follows its goal through a critically damped spring
+  // and moves on a smooth arc however quickly the goal swings.
+  const loose={x:new Array(8).fill(0),v:new Array(8).fill(0)}
+  function follow(i,goal,k,dt,first) {
+    if(first) { loose.x[i]=goal; loose.v[i]=0; return goal }
+    loose.v[i]+=(k*k*(goal-loose.x[i])-2*k*loose.v[i])*dt
+    loose.x[i]+=loose.v[i]*dt
+    return loose.x[i]
+  }
+  // The knee points at the brick, as a crawler's knees point at the floor,
+  // and turns out and down about the leg only as far as it must to keep the
+  // kneecap off it: a knee swung wide to the side is the frog. Returns the
+  // pole as the leg solver takes it, a heading in the body's floor plane.
+  const toBrick=V(), outward=V(), bend=V()
+  function kneePole(i,side,start,end,upper,lower,wallZ,dt,first) {
+    const axis=end.clone().sub(start), d=axis.length()
+    axis.divideScalar(d)
+    const along=(upper*upper-lower*lower+d*d)/(2*d)
+    const bow=Math.sqrt(max(0,upper*upper-along*along))
+    toBrick.set(0,0,1).addScaledVector(axis,-axis.z).normalize()
+    outward.set(side,-.5,0)
+    outward.addScaledVector(axis,-outward.dot(axis))
+    outward.addScaledVector(toBrick,-outward.dot(toBrick)).normalize()
+    // Turned by `turn`, the knee sits bow*cos(turn)*toBrick.z nearer the
+    // brick than the leg's line does (outward has no part toward it).
+    const room=wallZ-.045-start.z-axis.z*along
+    const need=bow*toBrick.z>1e-4 ? Math.acos(clamp(room/(bow*toBrick.z),-1,1)) : 0
+    const turn=follow(i,need,22,dt,first)
+    bend.copy(toBrick).multiplyScalar(cos(turn)).addScaledVector(outward,sin(turn))
+    // The solver's pole lies flat; the flat line in the plane of the leg
+    // and the knee gives the same bend.
+    bend.addScaledVector(axis,-bend.y/Math.min(-.05,axis.y))
+    return Math.atan2(bend.x,bend.z)
+  }
+  // The palm flat on the brick, fingers up, and the wrist exactly where it
+  // is sent: the climb's plant() trades reach for height near the end of
+  // the arm, which a held pad cannot afford. The shoulder shrugs into a high
+  // reach; the elbow folds back off the wall and a little out.
+  // A limb's reach eased into its full length: within `knee` of it the
+  // reach given up grows smoothly, so a pad running out of reach draws
+  // the limb out to nearly straight and holds it there, never snapping it
+  // locked.
+  // The elbow or knee swings out fastest for a given change of reach just
+  // short of straight, so the limit sits a little short of it.
+  function soften(length,full,knee,short) {
+    const top=full-short, from=top-knee
+    return length<from ? length : top-knee*Math.exp(-(length-from)/knee)
+  }
+  function palmTo(side,target,release,high,spread,pole) {
+    const {upper,fore}=arms[side]
+    const ray=target.clone().sub(clavicle(side,4+22*high,24))
+    const length=soften(max(ray.length(),.12),upper+fore,.08,.02)
+    ray.normalize()
+    const x=ray.clone().cross(pole).normalize()
+    const y=ray.negate()
+    const axis=Q().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)))
+    const bend=Math.acos(clamp((length*length-upper*upper-fore*fore)/(2*upper*fore),-1,1))
+    axis.multiply(pitch(Math.atan2(fore*sin(bend),upper+fore*cos(bend))/D))
+    const palm=Q().setFromRotationMatrix(new T.Matrix4().makeBasis(V(0,0,-side),V(0,-1,0),V(-side,0,0)))
+    // The fingers point the way the arm reaches across the brick, up over
+    // the head, out to the side, down and out below the shoulder, so the
+    // hand adds its length to the arm's.
+    palm.premultiply(pitch(15+10*release)).premultiply(roll(-side*(8+8*release)-side*spread))
+    elbow(side,axis,bend/D,-.18+.25*release,0,0,palm)
+    const k=key(side), weight=1-release
+    joints['thumb_01'+k].b.quaternion.multiply(yaw(-20*weight))
+    for(const name in pressFingers) for(let j=0;j<3;j++)
+      joints[name+'_0'+(j+1)+k].b.quaternion.multiply(roll(pressFingers[name][j]*weight))
+  }
+  function crawl(dt,first,action,beat) {
+    const out=action.wall
+    joints.root.b.updateWorldMatrix(true,false)
+    toWorld.copy(joints.root.b.matrixWorld)
+    toBody.copy(toWorld).invert()
+    turnBody.setFromRotationMatrix(toBody)
+    rootAt.setFromMatrixPosition(toWorld)
+    // A face that is not a plain block is held as the plane under the body.
+    let face=action.face
+    if(!face || face.cos==null || face.r) {
+      plane.normal.set(out.x,0,out.z).normalize()
+      plane.offset=rootAt.x*plane.normal.x+rootAt.z*plane.normal.z-.36
+      face=plane
+    }
+    if(first) crawler.reset(face,rootAt,out,found.map((p,i)=>padAt(i,p).applyMatrix4(toWorld)))
+    const state=crawler.step(dt,face,rootAt,action.velocity,out)
+    // The brick ahead of the chest, in the body's frame.
+    inward.set(-out.x,0,-out.z).normalize()
+    probe.set(0,1.1,0).applyMatrix4(toWorld).addScaledVector(inward,-.4)
+    const wallZ=strike(face,probe,inward,brick,brickNormal)>=0 ? brick.applyMatrix4(toBody).z : .36
+    for(let i=0;i<4;i++) {
+      // A thin margin keeps the rubber and the fingertips on, not in, the brick.
+      const pad=state.pads[i]
+      targets[i].copy(pad.p).addScaledVector(pad.n,.003).applyMatrix4(toBody)
+    }
+    const speed=state.speed, go=clamp(speed/GAIT.full,0,1)*state.active
+    const v=action.velocity, va=v.x*-out.z+v.z*out.x
+    const ease=first ? 1 : 1-Math.exp(-dt*5)
+    heading=mix(heading,speed>.05 ? va/speed : 0,ease)
+    rising=mix(rising,speed>.05 ? v.y/speed : 0,ease)
+    // Hips over all four pads, a little lower and closer pushed hard; the
+    // chest over the hands, leaning in.
+    pelvis.set(state.sway,.9+state.bob-.035*go,wallZ-.3+.02*go-state.off)
+    const hip=roll(state.roll).multiply(pitch(5+4*go)).multiply(yaw(state.yaw))
+    const lean=-Math.asin(clamp((state.chest-state.sway)/.42,-.4,.4))/D
+    const back=roll(lean-.7*state.roll).multiply(pitch(2+5*go)).multiply(yaw(-.8*state.yaw))
+    const head=roll(.3*lean).multiply(pitch(-24-12*max(0,rising)*go+34*max(0,-rising)*go))
+      .multiply(yaw(28*heading*go))
+    spine(hip,back,head)
+    for(const {side,solve,socket,reach} of legs) {
+      const i=side>0 ? 0 : 1, pad=state.pads[i], target=targets[i]
+      const start=socket.clone().applyQuaternion(hip).add(pelvis)
+      const swing=pad.planted ? 0 : sin(PI*pad.s)**2
+      // Sole flat on the brick with the foot high under the hip; up on the
+      // ball as the body climbs past it, so the leg still reaches. A foot in
+      // the air turns toward how it will land, not how it left.
+      const below=start.y-(pad.planted ? target.y : landing.copy(pad.to).applyMatrix4(toBody).y)
+      const rock=follow(2+i,(-84+134*smooth(.3,1.0,below)+20*swing)*D,14,dt,first)
+      const angle=side*.14
+      const end=target.clone().sub(V(-side*.007,-.078,.218).applyAxisAngle(X,rock).applyAxisAngle(Y,angle))
+      const {upper,lower}=legSpan[i]
+      for(let pass=0;pass<3;pass++) {
+        // A held foot goes as far as the leg will; one in the air eases
+        // into the soft limit over the start of its swing, so the knee
+        // gives smoothly rather than flicking as the foot lets go.
+        end.sub(start)
+        const length=clamp(end.length(),.25,reach-.004)
+        end.setLength(mix(length,soften(length,reach,.05,.01),pad.planted ? 0 : smooth(0,.3,pad.s))).add(start)
+        solve(start,end,angle,rock,0,kneePole(i,side,start,end,upper,lower,wallZ,pass ? 0 : dt,first))
+        miss.copy(target).sub(padAt(i,found[i]))
+        if(miss.lengthSq()<1e-7) break
+        end.add(miss)
+      }
+      crawlMiss[i]=miss.length()
+    }
+    for(const side of [1,-1]) {
+      const i=side>0 ? 2 : 3, pad=state.pads[i], target=targets[i]
+      const release=pad.planted ? 0 : sin(PI*pad.s)**2
+      const wrist=target.clone().sub(wrists[i])
+      const high=smooth(-.05,.45,target.y-shoulder.y)
+      const out=side*(target.x-side*.17-shoulder.x), up=target.y-shoulder.y
+      // Kept just outside the shoulder, so the angle never swaps ends in a
+      // frame; a hand trailing well below the shoulder turns its fingers
+      // down, the wrist above the pad, so the arm is not stretched by the
+      // length of the hand.
+      const spread=follow(4+i,min(170,Math.atan2(max(.05,out),up+.25)/D)*smooth(.15,.4,Math.hypot(out,up)),14,dt,first)
+      // The elbow's pole points back off the wall and a little out. Every
+      // reach of a crawling hand runs toward the brick, so it is never near
+      // the line of the arm. Which way the elbow sits about that line is
+      // free (the wrist is where it is either way), so it is carried over
+      // from the last frame and eased round, not snapped, as the hand
+      // swings past the shoulder and the arm folds.
+      reachOut.copy(wrist).sub(clavicle(side,4+22*high,24)).normalize()
+      elbowGoal.set(side*.3,-.1,-.95).addScaledVector(reachOut,-reachOut.dot(elbowGoal.set(side*.3,-.1,-.95))).normalize()
+      const bow=elbows[i-2]
+      bow.addScaledVector(reachOut,-bow.dot(reachOut))
+      if(first || bow.lengthSq()<1e-6) bow.copy(elbowGoal)
+      else bow.normalize().lerp(elbowGoal,1-Math.exp(-dt*12)).normalize()
+      for(let pass=0;pass<3;pass++) {
+        palmTo(side,wrist,release,high,spread,bow)
+        miss.copy(target).sub(padAt(i,found[i]))
+        if(miss.lengthSq()<1e-7) break
+        // Past the arm's reach the miss cannot close: keep the wrist aimed
+        // near the pad rather than chasing it round the shoulder.
+        wrist.add(miss).sub(target).clampLength(.04,.2).add(target)
+      }
+      crawlMiss[i]=miss.length()
+      wrists[i].copy(target).sub(wrist)
+    }
+    aimX=.3*heading*go
+    aimY=.52+.2*rising*go
+    furrow=-.38-.12*go
+    drag=-.3*go*heading-4*(state.chest-state.sway)
+    jolt=-.48+.1*go
   }
 
   // Track the edge during the upward shove, then let it pass under the
@@ -1365,7 +1620,8 @@ export function acrobat({rig,root,uniforms}) {
           if(pick==='twist' || !(trickAxis.lengthSq()>.5)) trickAxis.copy(Y)
         }
       }
-      arrest=action.mode==='swing' && (action.catchAge??Infinity)<.07 ? smooth(49,89,action.catchSpeed||0) : 0
+      // A hard catch, from 25 m/s up: the jolt, the hips snapping under.
+      arrest=action.mode==='swing' && (action.catchAge??Infinity)<.07 ? smooth(25,45,action.catchSpeed||0) : 0
       const fast=smooth(48,97,action.velocity?.length()||0)
       castSpan=t-surfaced<.48 ? .152 : .114+max(.104*arrest,.061*fast,mode==='jump' ? .025 : 0)
       castSpan=max(castSpan,.61*recover)
@@ -1431,6 +1687,9 @@ export function acrobat({rig,root,uniforms}) {
       recover=min(recover,elapsed+.91*eta+.4*dt)
     }
     freefall=descentPose.step(t,dt,reset,action,v,bank)
+    kickNow=0
+    thwip=mode==='swing' ? 1-smooth(.1,.24,action.catchAge??Infinity) : 0
+    thwipSide=hand
     if(mode==='swim') {
       const expression=swim(t,dt,reset||change,v,bank,action)
       ;({aimX,aimY,furrow,drag,jolt}=expression)
@@ -1445,7 +1704,8 @@ export function acrobat({rig,root,uniforms}) {
       wrap=reset ? side : mix(wrap,side,1-Math.exp(-dt*7))
       if(Math.abs(wrap)<.004) wrap=0
       swing(age,v,action,beat,righting)
-    } else if(mode==='wall') wall(age,dt,reset||change,v,beat,action.lip)
+    } else if(mode==='crawl' && action.wall) crawl(dt,reset||change,action,beat)
+    else if(mode==='wall'||mode==='crawl') wall(age,dt,reset||change,v,beat,action.lip,mode==='crawl' ? action.gait??0 : 1)
     else if(mode==='vault') vault(age,action,beat)
     else {
       // A tap of dive can take several metres per second out of a rising
@@ -1466,7 +1726,7 @@ export function acrobat({rig,root,uniforms}) {
     const pace=v.length()
     motion.set(drag,jolt,.77+.22*smooth(7,29,pace),pace)
     elapsed+=dt
-    const span=righting && eta<.23 ? recover : max(recover,hoist ? .122 : mode==='swing' ? drawTime : mode==='wall'||mode==='vault' ? .115 :
+    const span=righting && eta<.23 ? recover : max(recover,hoist ? .122 : mode==='swing' ? drawTime : mode==='wall'||mode==='crawl'||mode==='vault' ? .115 :
       mode==='swim' ? .28 : beat.fromWater ? .162 :
       beat.origin==='release' ? (beat.links ? .118 : .139) : .19)
     if(elapsed<span) {
@@ -1490,8 +1750,8 @@ export function acrobat({rig,root,uniforms}) {
     if(hoist && action.hoist<.14) clearWall(action.holdDist||.35)
     // A moving wall or sudden obstruction can reverse an IK target in
     // one tick. Give the joint an arc through those interruptions.
-    const step=dt*(mode==='wall' && elapsed>.115
-      ? mix(24,35+4*smooth(7.8,11,v.y),smooth(.132,.219,age)) : 28)
+    const step=dt*((mode==='wall'||mode==='crawl') && elapsed>.115
+      ? mix(24,35+4*smooth(7.8,11,v.y),smooth(.132,.219,age)) : mix(28,KICK.cap,kickNow))
     const threshold=cos(.5*min(PI,step))
     for(const {b,last} of bones) {
       const q=b.quaternion

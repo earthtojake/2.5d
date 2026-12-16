@@ -9,6 +9,7 @@ import { haul, haulBend, haulPaint, haulColors } from './haul.js'
 import { annex, avenue, grid, halfRoad, asphalt } from './map.js'
 import { nearby } from './nearby.js'
 import { roadSpray } from './spray.js'
+import { cordoned } from './cordon.js'
 
 const bodyColors = [
   0xe4e0cf,0xc1c5cc,0x898d9f,0x434468,0x4d657c,0x333c55,0x385f69,
@@ -317,6 +318,7 @@ export function drive(paths) {
           if(active){
             const dx=out[car.id*4]-around.x,dz=out[car.id*4+1]-around.z
             if(dx*dx+dz*dz>radius*radius) continue
+            if(cordoned(out[car.id*4],out[car.id*4+1])) continue
             active.push(car.id)
           }
           if (meters) meters[car.id]=distance

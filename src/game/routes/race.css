@@ -52,7 +52,7 @@
 
 /* An outfit the run opened: one short line tucked under the rank. */
 .ink-controls .race .prize {display:flex;align-items:center;gap:7px;margin:-6px 0 0;font:500 14px/1.2 Barlow,sans-serif;color:#5a3340}
-.ink-controls .race .prize b {color:var(--ink);font-weight:600}
+.ink-controls .race .prize b {color:var(--ink);font-weight:500}
 /* The names open the Outfit panel: a link-like control whose target
    reaches past the line without making it taller. */
 .ink-controls .race .prize .wear {
@@ -60,7 +60,7 @@
   min-height:40px;
   margin-block:-12px;
   padding:0 4px;
-  font:600 14px/1.2 Barlow,sans-serif;
+  font:500 14px/1.2 Barlow,sans-serif;
   color:var(--ink);
   text-decoration:underline;
 }
@@ -100,7 +100,7 @@
   -webkit-user-select:text;
   pointer-events:auto;
 }
-.ink-controls .race input:focus {box-shadow:3px 3px var(--pop)}
+.ink-controls .race input:focus {box-shadow:3px 3px var(--alert,#ff5b5b)}
 .ink-controls .race input::selection {background:var(--ink);color:var(--sheet)}
 .ink-controls .race .keep {
   height:46px;
@@ -180,7 +180,7 @@
   pointer-events:auto;
   outline:none;
 }
-.ink-controls .race .list:focus-visible,.ink-controls.controller .race .list:focus {outline:2px solid var(--pop);outline-offset:2px}
+.ink-controls .race .list:focus-visible,.ink-controls.controller .race .list:focus {outline:2px solid var(--alert,#ff5b5b);outline-offset:2px}
 .ink-controls .race .list li:first-child {border-top:0}
 /* How many have played, in either city, at the top above the city tabs. */
 .ink-controls .race .everyone {margin:-2px 0 0;font:italic 800 18px/1 'Barlow Condensed',sans-serif;text-transform:uppercase;color:var(--ink);font-variant-numeric:tabular-nums}

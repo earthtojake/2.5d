@@ -8,16 +8,16 @@ import { framed, fullGame } from './src/card.js'
 // HTML and need absolute URLs, so the page head is written for one address:
 // change `origin` in a fork.
 const site={
-  origin:'https://swingverse.app',
-  title:'swingverse',
-  description:'Swing between towers through a painted city at sunset. Free in your browser: explore, or race the clock.',
+  origin:'https://swing.swingverse.workers.dev',
+  title:'Swingverse Stories',
+  description:'Swing between towers, stop street crimes and save people in a painted city at sunset. Free in your browser. By @haashirmd, based on swingverse by @earthtojake.',
   image:'share/card.jpg',
   imageAlt:'Rook swings on a line over a painted city at sunset, the sun low above the river and its bridge.',
   // share/icon-16.png, -32.png, -48.png and -512.jpg
   icon:'share/icon',
   color:'#18152f',
   // The X account credited on cards. Optional.
-  handle:'@earthtojake',
+  handle:'@haashirmd',
   // On X the link plays the game inside the post, framed at this size (the
   // share image's shape). Set it to null for a large image card instead.
   player:{width:1200,height:630}
@@ -86,7 +86,7 @@ async function icons(out){
   writeFileSync(out+'/apple-touch-icon.png',await draw(180))
   for(const size of [192,512])writeFileSync(out+`/icon-${size}.png`,await draw(size))
   writeFileSync(out+'/manifest.webmanifest',JSON.stringify({
-    name:site.title,short_name:'swingverse',start_url:'/',display:'standalone',
+    name:site.title,short_name:'SV Stories',start_url:'/',display:'standalone',
     background_color:site.color,theme_color:site.color,
     icons:[
       {src:'/icon-192.png',sizes:'192x192',type:'image/png'},
@@ -215,6 +215,18 @@ export default defineConfig(({command,mode})=>{
     build:{target:'es2022',outDir:'out/'+target,chunkSizeWarningLimit:6000,
       assetsInlineLimit:file=>file.includes('/art/people/') ? false : undefined},
     plugins:[{
+      // The public build (edge) never carries the songs in out/radio/: they
+      // are other people's music, for playing at home. RADIO_DIR names a
+      // folder of songs that may be published (out/radio-originals holds
+      // the game's own); without it the radio is the score and off.
+      name:'radio-songs',
+      enforce:'pre',
+      transform(code,id){
+        if(mode!=='edge'||!id.endsWith('/src/sound/stations.js'))return
+        const dir=process.env.RADIO_DIR?'../../'+process.env.RADIO_DIR.replace(/^\.?\/?/,'').replace(/\/$/,'')+'/':'../../out/radio-none/'
+        return code.replaceAll('../../out/radio/',dir)
+      }
+    },{
       name:'share',
       transformIndexHtml:html=>html.replace(/<title>[^<]*<\/title>/,
         `<title>${escape(site.title)}</title>\n${head(version)}`),

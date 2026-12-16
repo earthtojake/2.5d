@@ -8,6 +8,7 @@ import { city, hvac, vehicle, wind } from './foley/streets.mjs'
 import { horn, ferry, siren } from './foley/signals.mjs'
 import { chirp, coo, wings, flick, pencil } from './foley/birds.mjs'
 import { jump, landing, release, rush, snap, spool, tension, whip } from './foley/flight.mjs'
+import * as fight from './foley/combat.mjs'
 
 const beds = { shore, under, propeller, cityA: city, cityB: dst => city(dst, true), wind, hvac, railBody, railMetal, rush, tension }
 const shots = {
@@ -15,8 +16,12 @@ const shots = {
   cab: vehicle, truck: dst => vehicle(dst, true), horn, toot: dst => horn(dst, true), siren, ferry,
   snap, whip, spool, release, jump, land: landing, land2: dst => landing(dst, true),
   chirp, coo, wings, flick, pencil, leaves, railClack: clack, railClack2: dst => clack(dst, true), squeal,
+  heavy: fight.heavy, parry: fight.parry, tick: fight.tick, whiff: fight.whiff, dodge: fight.dodge,
+  perfect: fight.perfect, wrap: fight.wrap, fall: fight.fall, finisher: fight.finisher, shot: fight.shot,
+  scanner: fight.scanner, scratch: fight.scratch,
 }
-const takes = { cloth, scuff, tar: (dst, n) => step(dst, false, n), steel: (dst, n) => step(dst, true, n) }
+const takes = { cloth, scuff, tar: (dst, n) => step(dst, false, n), steel: (dst, n) => step(dst, true, n),
+  punch: fight.punch, sense: fight.sense, grunt: fight.grunt }
 
 // Generate in manifest order. No runtime synthesis or random playback state.
 export function foley() {

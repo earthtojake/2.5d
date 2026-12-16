@@ -46,7 +46,12 @@ export function createLens(camera,motor,ctx={}){
   let sag,ease,grab,line,lineAge,heed,regard,slack,bend,duck,roof,roofed,span,below,aloft
   // `assist` is the player's choice to have the view lead in a race, and
   // `lead` how much of the view it holds just now, from 0 to 1.
-  const lens={look,reset,update,yaw:0,pitch:0,focus:5.24,flight:0,speed:0,assist:false,lead:0}
+  const lens={look,reset,update,yaw:0,pitch:0,focus:5.24,flight:0,speed:0,assist:false,lead:0,
+    // A street fight, set by the game each tick: how far its enemies
+    // spread round the hero (m), and a push in for a finisher (0..1).
+    brawl:null}
+  // How much of the fight framing the view holds, eased in and out.
+  let brawling=0,spreadNow=0,pushNow=0,jolted=null,joltAge=1
 
   function reset(state={}){
     yaw=lens.yaw=state.yaw??0
@@ -368,9 +373,18 @@ export function createLens(camera,motor,ctx={}){
     const wide=1-portrait
     const follow=zoom+(.98*wide+close*1.31)*flight+.28*quick*wide+.19*portrait+.4*sprint
       -.5*calm+.4*sag*wide
+    // A fight pulls the view back to frame the group, as in the
+    // research's fight camera (combat-freeflow.md §C): a fifth more boom,
+    // more for a group spread wide, and a short push in on a finisher.
+    const b=lens.brawl
+    brawling=approach(brawling,b?1:0,b?2.2:1.4,dt)
+    spreadNow=approach(spreadNow,b?b.spread:spreadNow,2,dt)
+    const pushIn=b?(b.push??0):0
+    pushNow=approach(pushNow,pushIn,pushIn>pushNow?9:3,dt)
+    const brawlArm=brawling*(.2*zoom+.32*clamp(spreadNow-3,0,8))-1.6*pushNow
     const drawIn=rush*plunge
     const plungeArm=0.58*drawIn*smoothstep(zoom,2.7,4.38)
-    const want=max(zoom-.52*drawIn,follow-min(follow-3.47+1.34*drawIn,1.61+1.26*drawIn)*(.62*rush+.38*plunge))-plungeArm
+    const want=max(zoom-.52*drawIn,follow-min(follow-3.47+1.34*drawIn,1.61+1.26*drawIn)*(.62*rush+.38*plunge))-plungeArm+brawlArm
     const orbitUp=smoothstep(sight,.34,1.1)
     const seat=swim?water+.15-p.y:.948+.408*(1-orbitUp)+.18*close-.29*flight
     if(a.mode==='land'&&a.age<.018)shock=min(.17,a.impact*.006)
@@ -393,6 +407,14 @@ export function createLens(camera,motor,ctx={}){
     roll=approach(roll,clamp(bank+.077*load*curl,-.136,.136),6.1,dt)
     const pivot=1.17+(clamp(height,.77,1.48)-1.17)*smoothstep(arm,.33,1.54)
     chest.copy(p);chest.y+=pivot+(stepHeight-p.y)*walking
+    // A blow lands: the view jolts along it, a few centimetres, gone in a
+    // tenth of a second (research/combat-animation.md §4.8).
+    if(b?.jolt&&b.jolt!==jolted){jolted=b.jolt;joltAge=0}
+    joltAge+=dt
+    if(jolted&&joltAge<.1){
+      const j=Math.sin(joltAge*113)*(1-joltAge/.1)
+      chest.x+=jolted.x*j;chest.y+=jolted.y*j;chest.z+=jolted.z*j
+    }
     if(swim){
       const reach=.12*smoothstep(a.age,.05,.36)
       chest.x+=Math.sin(motor.yaw)*reach

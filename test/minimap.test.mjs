@@ -36,7 +36,7 @@ function page(){
   return fills
 }
 
-test('the map in free roam keeps the plan, the player and north, and no checkpoint',async ()=>{
+test('the map shows the goal when there is one, and otherwise the plan, the player and north',async ()=>{
   const {PerspectiveCamera,Vector3}=await import('three')
   const {minimap}=await import('../src/game/routes/minimap.js')
   const camera=new PerspectiveCamera()
@@ -44,12 +44,13 @@ test('the map in free roam keeps the plan, the player and north, and no checkpoi
   camera.lookAt(0,50,-10)
   camera.updateMatrixWorld()
   const motor={position:new Vector3(0,50,0)}
-  // A run on its way, the next checkpoint and the one after both near.
-  const run={state:'run',mark:1,motor,course:[{x:0,z:-60,r:8},{x:30,z:-90,r:8},{x:-40,z:-120,r:8}]}
+  // A street incident 60 m ahead.
+  const run={motor,goal:{point:{x:0,z:-60},r:8}}
   const fills=page()
   minimap({append(){}},new Float32Array(),null).draw(run,camera,0)
-  const cool='#47d8c7'
-  assert.equal(fills.filter(c=>c===cool).length,2)
+  // An incident's goal is the HUD's alert red (--alert).
+  const cool='#ff5b5b'
+  assert.equal(fills.filter(c=>c===cool).length,1)
   const bare=page()
   const map=minimap({append(){}},new Float32Array(),null)
   map.draw(run,camera,0,false)
@@ -60,7 +61,7 @@ test('the map in free roam keeps the plan, the player and north, and no checkpoi
   map.draw(run,camera,.01,false)
   assert.equal(bare.length,3)
   map.draw(run,camera,.02)
-  assert.equal(bare.filter(c=>c===cool).length,2)
+  assert.equal(bare.filter(c=>c===cool).length,1)
   delete globalThis.document
   delete globalThis.devicePixelRatio
 })

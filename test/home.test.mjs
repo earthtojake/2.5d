@@ -34,8 +34,6 @@ test('what a game posts is answered where it arrives',async()=>{
   const post=path=>send(origin+path,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'})
   assert.equal((await post('/play')).status,404)
   assert.equal((await post('/vitals')).status,404)
-  assert.equal((await post('/race/start')).status,204)
-  assert.equal((await send(origin+'/race/board?route=x')).status,204)
   // A scene block is only ever posted; a stray GET of one moves like any file.
   assert.equal((await send(origin+'/scene/0123456789abcdef-0',{method:'POST',headers:{Origin:origin}})).status,404)
   assert.equal((await send(origin+'/scene/0123456789abcdef-0')).status,301)

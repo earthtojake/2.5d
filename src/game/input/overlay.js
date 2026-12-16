@@ -18,13 +18,29 @@ function markup(options) {
           <span>${key('E')} Hold to swing</span>
           <span>${key('Space')} Jump</span>
           <span>${key('Q')} Dive</span>
-          <span class="roomy">${key('F')} Face checkpoint</span>
+          <span class="roomy">${key('F')} Face target</span>
           <span class="menu-key">${key('Esc')} Menu</span>
+        </div>
+        <div class="keys second">
+          <span>${key('J')} Strike</span>
+          <span>${key('K')} Evade</span>
+          <span>${key('L')} Web</span>
+          <span>${key('I')} Focus</span>
+          <span>${key('M')} Map</span>
+          <span>${key(',')}${key('.')} Radio</span>
         </div>
         <div class="gamepad">
           <span>${key('A')} Jump</span>
           <span>${key('RT')} Hold to swing</span>
           <span class="menu-key">${key('Menu')} <i>for</i> Restart</span>
+        </div>
+        <div class="gamepad second">
+          <span>${key('X')} Strike</span>
+          <span>${key('B')} Evade</span>
+          <span>${key('Y')} Web</span>
+          <span>${key('↑')} Focus</span>
+          <span>${key('View')} Map</span>
+          <span>${key('L3')} Radio</span>
         </div>
       </div>
       <div class="pad">
@@ -38,7 +54,6 @@ function markup(options) {
     <dialog class="card" aria-labelledby="pause-title">
       <article>${menuCard(options)}
       </article>
-      <article class="race" tabindex="-1" hidden></article>
       <article class="panel" tabindex="-1" hidden></article>
     </dialog>`
 }
@@ -93,16 +108,15 @@ export function overlay(on, state, invoke, canPulse=false) {
     }
   }
   const showFull = paint
-  const actions = get('.actions'), leaders = get('.actions [data-do="board"]')
-  const pauseCard = get('article'), raceCard = get('article.race')
+  const actions = get('.actions'), restart = get('.actions [data-do="reset"]')
+  const pauseCard = get('article')
   // A panel the game offers from the menu, such as the character: offer({
-  // label, swatch(), open(panel, back)}) puts its button beside Restart and
-  // the Leaderboard, with a round swatch of the CSS background swatch() gives; a tap
+  // label, swatch(), open(panel, back)}) puts its button beside Restart,
+  // with a round swatch of the CSS background swatch() gives; a tap
   // empties the panel and calls open(panel, back), and the panel takes the
-  // menu's place until back() is called. offer(null) takes it away. The
-  // results card can open it too, with openPanel('race'), and Back returns there.
+  // menu's place until back() is called. offer(null) takes it away.
   const entry = get('.actions .entry'), panel = get('article.panel')
-  let extra = null, origin = 'menu'
+  let extra = null
   function swatch() {
     if (extra) entry.querySelector('.swatch').style.background = extra.swatch?.() || ''
   }
@@ -115,9 +129,8 @@ export function overlay(on, state, invoke, canPulse=false) {
     }
     arrange()
   }
-  function openPanel(from = 'menu') {
+  function openPanel() {
     if (!extra) return
-    origin = from
     panel.replaceChildren()
     view('panel')
     extra.open(panel, back)
@@ -127,8 +140,7 @@ export function overlay(on, state, invoke, canPulse=false) {
   // B and a click outside the card come here first. Says whether it went back.
   function back() {
     if (panel.hidden || !menu.open) return false
-    if (origin === 'race') view('race')
-    else view('menu',entry)
+    view('menu',entry)
     swatch()
     return true
   }
@@ -136,13 +148,11 @@ export function overlay(on, state, invoke, canPulse=false) {
   // address is on the list it says so instead.
   const signup = __SIGNUP__ ? form('menu') : null
   if (signup) get('.news').append(signup.node)
-  let raceKeys = null
-  // The Leaderboard stands beside Restart when there is one. A setting
+  // A setting
   // shows only to the players it is for (a touch screen's own while touch
   // is in use) and where the device can do it. They share one row, or two
   // when there are too many for one: the count sets the columns (controls.css).
   function arrange() {
-    leaders.hidden = !state.board
     actions.dataset.n = [...actions.children].filter(b=>!b.hidden).length
     for (const [entry,button] of switches) button.hidden = !offered(entry,mode,device)
     const shown = switches.filter(([,button])=>!button.hidden).length
@@ -150,11 +160,10 @@ export function overlay(on, state, invoke, canPulse=false) {
     settings.style.setProperty('--n',shown)
   }
   arrange()
-  // The dialog shows the pause card, the race's results and leaderboard,
-  // or the offered panel. Back on the card, the focus goes to `to`.
-  function view(name, to=leaders) {
+  // The dialog shows the pause card or the offered panel. Back on the card,
+  // the focus goes to `to`.
+  function view(name, to=restart) {
     menu.classList.toggle('card', name === 'menu')
-    raceCard.hidden = name !== 'race'
     panel.hidden = name !== 'panel'
     pauseCard.hidden = name !== 'menu'
     if (name === 'menu' && menu.open) to.focus()
@@ -214,7 +223,6 @@ export function overlay(on, state, invoke, canPulse=false) {
         view('menu')
       }
     }
-    if (leaders.hidden === state.board) arrange()
     if (state.paused) signup?.paint()
     const {sound} = state
     paint()
@@ -250,7 +258,6 @@ export function overlay(on, state, invoke, canPulse=false) {
     if (mode === 'controller') activity(initial)
   }
   function navigate(step) {
-    if (!raceCard.hidden) return raceKeys?.(step)
     // The buttons on show, in reading order, on the card or the offered
     // panel: none that is hidden or meant for another kind of player.
     const card = panel.hidden ? pauseCard : panel
@@ -304,6 +311,6 @@ export function overlay(on, state, invoke, canPulse=false) {
   }
   update()
   return {pad, update, fullscreen, activity, stick, aim, press, navigate, unplug, dispose, view, offer, openPanel, back,
-    raceCard, set raceKeys(fn){raceKeys=fn}, set rumbles(fn){rumbles=fn; arrange()},
+    set rumbles(fn){rumbles=fn; arrange()},
     get device(){return mode==='controller'?'gamepad':mode==='touch'?'touch':'keyboard'}}
 }

@@ -133,4 +133,7 @@
   .ink-controls .outfits .swatch i {width:34px;height:34px;margin-bottom:1px}
   .ink-controls .outfits .swatch.person i {width:36px;height:36px}
   .ink-controls .outfit-say {min-height:14px;font-size:13px;line-height:1.1}
+  /* Four people now: the heads sit a little closer. */
+  .ink-controls .outfits h3 {margin-top:1px;line-height:1.1}
+  .ink-controls .people,.ink-controls .webs {margin-top:0}
 }

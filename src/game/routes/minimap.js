@@ -1,10 +1,12 @@
-// A small map of the course in the top left corner during a race, and of
-// the city alone in free roam, with no marks of the race on it. It turns
-// with the camera, so the next checkpoint sits left or right of where you
-// are looking, as the stick steers. A checkpoint beyond the edge waits on
-// the rim, never hidden behind the player's marker. A 2D canvas, redrawn a
+// A small map of the city in the top left corner, with the goal on it when
+// there is one (a street incident, a mission). It turns with the camera, so
+// the goal sits left or right of where you are looking, as the stick
+// steers. A goal beyond the edge waits on the rim, never hidden behind the
+// player's marker. A 2D canvas, redrawn a
 // dozen times a second; nothing is allocated per redraw.
-const paper = '#ffedcf', ink = '#201b34', cool = '#47d8c7'
+// The HUD's colour tokens (street/hud.js :root: --paper, --ink, --alert,
+// --guide), as values: a canvas takes no CSS variables.
+const paper = '#ffedcf', ink = '#201b34', alert = '#ff5b5b', guide = '#47d8c7'
 const ground = '#2e2c3a', river = '#26548c', arrow = '#ff7a4a'
 // The roofs, in bands of height above the street: low and dusky, the
 // towers warm, the tallest gold.
@@ -44,6 +46,16 @@ export function footprints(shapes=[]) {
 // Paint the water and the footprints once onto a canvas in world units,
 // north up. Flat colour and no outlines: at the map's size the bands read
 // as the shape of the city.
+// The painted plan, once per city, for the corner map and the full map.
+const plans = new WeakMap()
+export function cityPlan(blocks,water) {
+  if (!blocks) return null
+  if (!plans.has(blocks)) plans.set(blocks,paint(blocks,water))
+  return plans.get(blocks)
+}
+export const palette = {paper,ink,alert,guide,ground,arrow}
+export const metresPerPixel = plan
+
 function paint(blocks,water) {
   if (!blocks?.length || typeof document === 'undefined') return null
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
@@ -100,7 +112,7 @@ export function minimap(parent,blocks,water) {
     scale = ratio
   }
 
-  // Without marks, only the plan, the player and north: no checkpoints.
+  // Without marks, only the plan, the player and north: no goal.
   function draw(run,camera,now,marks=true) {
     // A dozen times a second, and at once when the marks come or go.
     if (now-last < .08 && now >= last && marks === kept) return
@@ -108,7 +120,6 @@ export function minimap(parent,blocks,water) {
     kept = marks
     fit()
     if (!size) return
-    const {course,mark,state} = run
     const e = camera.matrixWorld.elements
     // Forward on the ground, from the camera's own axes.
     let fx = -e[8], fz = -e[10]
@@ -125,7 +136,7 @@ export function minimap(parent,blocks,water) {
     c.arc(r,r,r-1.5*scale,0,2*Math.PI)
     c.fillStyle = ground
     c.fill()
-    if (!painted) { painted = true; city = paint(blocks,water) }
+    if (!painted) { painted = true; city = cityPlan(blocks,water) }
     if (city) {
       // The plan under the map, turned with the view: world to canvas is
       // the same turn and scale as the dots below.
@@ -140,16 +151,27 @@ export function minimap(parent,blocks,water) {
     c.strokeStyle = ink
     c.stroke()
     c.restore()
-    // The checkpoint to reach, bright, and once one is passed the one after
-    // it, small and faint. Held on the rim when far. No line of the course.
-    if (marks && state !== 'idle') for (let j=mark>0?1:0;j>=0;j--) {
-      const ring = course[mark+j]
-      if (!ring) continue
-      const dot = j ? 3 : 5.5
+    // The goal (run.goal: a point and a radius), bright. Held on the rim when far.
+    // A street incident is a red triangle with a "!" in it; anything else
+    // (a goal of kind 'route') a teal dot.
+    // Every conflict zone waiting: on the map when in range, a small wedge
+    // on the rim pointing its way when not. The goal (the nearest, or the
+    // player's waypoint) is drawn last and biggest.
+    const goalAt = run.goal?.point
+    if (marks) for (const zone of run.zones ?? []) {
+      const s = zone.spot
+      if (goalAt && Math.abs(s.x-goalAt.x) < .5 && Math.abs(s.z-goalAt.z) < .5) continue
+      pin({x:s.x,z:s.z,r:0}, true, 4.6, .85)
+    }
+    if (run.waypoint && run.goal?.kind !== 'route' && marks) pin({...run.waypoint,r:0}, false, 4.5, .9)
+    if (marks && run.goal) pin({x:run.goal.point.x,z:run.goal.point.z,r:run.goal.r}, run.goal.kind !== 'route', null, 1)
+    function pin(ring, incident, size, alpha) {
+      const j = 0
+      const dot = size ?? (incident ? 7 : 5.5)
       let x = sx(ring.x,ring.z)-r, y = sy(ring.x,ring.z)-r
       const d = Math.hypot(x,y), out = d > edge-dot*scale
       if (out) { x *= (edge-dot*scale)/d; y *= (edge-dot*scale)/d }
-      c.globalAlpha = j ? .45 : 1
+      c.globalAlpha = alpha
       c.beginPath()
       if (out) {
         // A wedge pointing on, out past the rim.
@@ -158,14 +180,29 @@ export function minimap(parent,blocks,water) {
         c.lineTo(r+x+Math.cos(a+2.3)*w,r+y+Math.sin(a+2.3)*w)
         c.lineTo(r+x+Math.cos(a-2.3)*w,r+y+Math.sin(a-2.3)*w)
         c.closePath()
+      } else if (incident) {
+        // A warning triangle, point up, on the spot.
+        const w = dot*scale
+        c.moveTo(r+x,r+y-w*1.1)
+        c.lineTo(r+x+w,r+y+w*.65)
+        c.lineTo(r+x-w,r+y+w*.65)
+        c.closePath()
       } else c.arc(r+x,r+y,Math.max(dot,ring.r*k/scale)*scale,0,2*Math.PI)
-      c.fillStyle = cool
+      c.fillStyle = incident ? alert : guide
       c.fill()
       // A dark ring keeps it apart from the gold towers and the water.
-      c.globalAlpha = j ? .8 : 1
+      c.globalAlpha = alpha
+      c.lineJoin = 'round'
       c.lineWidth = 2*scale
       c.strokeStyle = ink
       c.stroke()
+      if (incident && !out) {
+        c.font = `italic 800 ${Math.round(dot*1.3)*scale}px 'Barlow Condensed',sans-serif`
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.fillStyle = ink
+        c.fillText('!',r+x,r+y+dot*scale*.15)
+      }
       c.globalAlpha = 1
     }
     // You, always pointing up.
@@ -184,7 +221,7 @@ export function minimap(parent,blocks,water) {
     c.stroke()
     // North, on the rim.
     const nx = sx(p.x,p.z+1)-r, ny = sy(p.x,p.z+1)-r, nl = Math.hypot(nx,ny) || 1
-    c.font = `800 ${9*scale}px Barlow,sans-serif`
+    c.font = `italic 800 ${10*scale}px 'Barlow Condensed',sans-serif`
     c.textAlign = 'center'
     c.textBaseline = 'middle'
     c.lineWidth = 3*scale

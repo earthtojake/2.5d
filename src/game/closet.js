@@ -1,23 +1,24 @@
 // How this browser's character looks: who they are, the outfit, the rope
-// color, and the outfits its races have earned. Kept in one key, read before the first
-// frame. None of it leaves the browser: what is earned comes from the
-// race's own records here.
+// color, and the outfits it has earned on the streets. Kept in one key, read
+// before the first frame. None of it leaves the browser: what is earned comes
+// from the street incidents cleared here.
 import { outfits, outfit, dusk } from '../player/wardrobe.js'
 import { webs, web, plain } from './fiber/webs.js'
 import { people, person, rook } from '../player/people/index.js'
 
 export const closetKey = 'swing-character'
-// Hundredths of a second, as the race keeps time: 1:30.00.
-export const goldTime = 9000
+// Street incidents cleared for the second unlock. The ids stay as they were
+// when races earned them, so a record kept before still opens the same sets.
+export const goldClears = 10
 // What a locked set asks for, in words.
-export const asks = {finish:'Finish the race', gold:'Finish under 1:30'}
+export const asks = {finish:'Clear a street incident', gold:`Clear ${goldClears} street incidents`}
 
-// What a best time earns. `best` is in hundredths, or null without a finish.
-export function earned(best) {
+// What a count of cleared incidents earns.
+export function earned(cleared) {
   const won = new Set()
-  if (Number.isFinite(best) && best > 0) {
+  if (Number.isFinite(cleared) && cleared > 0) {
     won.add('finish')
-    if (best < goldTime) won.add('gold')
+    if (cleared >= goldClears) won.add('gold')
   }
   return won
 }
@@ -44,17 +45,16 @@ const browser = {
   set(key,value) { try { localStorage.setItem(key,value) } catch { /* This page only. */ } }
 }
 
-// `best()` gives the fastest finish this browser knows of, in hundredths, or
-// null. A stored outfit that is not, or no longer, open falls back to the
-// person's own.
-export function closet({store = browser, best = ()=>null} = {}) {
+// `cleared()` gives how many street incidents this browser has cleared. A
+// stored outfit that is not, or no longer, open falls back to the person's own.
+export function closet({store = browser, cleared = ()=>0} = {}) {
   let text = null
   try { text = store.get(closetKey) } catch { /* Storage blocked: the defaults. */ }
   const saved = parse(text)
   const won = new Set(saved.won)
-  let fastest = null
-  try { fastest = best() } catch { /* No record to read. */ }
-  for (const w of earned(fastest)) won.add(w)
+  let count = 0
+  try { count = cleared() } catch { /* No record to read. */ }
+  for (const w of earned(count)) won.add(w)
   let line = web(saved.rope) || plain, dyed = !!saved.rope
   let who = person(saved.person) || rook
   // Each person has an outfit of their own, worn until the player picks one;
@@ -117,10 +117,10 @@ export function closet({store = browser, best = ()=>null} = {}) {
       }
       return {set}
     },
-    // A finished run, in hundredths. Returns the sets it opened, if any.
-    finish(time) {
+    // Incidents cleared so far. Returns the sets this opened, if any.
+    cleared(count) {
       const fresh = []
-      for (const w of earned(time)) if (!won.has(w)) {
+      for (const w of earned(count)) if (!won.has(w)) {
         won.add(w)
         fresh.push(...outfits.filter(set=>set.unlock === w))
       }

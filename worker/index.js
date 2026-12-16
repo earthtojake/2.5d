@@ -1,9 +1,6 @@
 import {identity,agree,context} from '../src/delivery.js'
 import {activity} from './activity.js'
-import {live} from './live.js'
-import {attempts} from './attempts.js'
 import {vitals} from './vitals.js'
-import {race,recount} from './race.js'
 
 // Scene blocks are only served to same-origin POSTs carrying an ephemeral
 // public key, encrypted per request. Each response is one bounded block.
@@ -99,10 +96,7 @@ export default {
   async fetch(request,env){
     const url=new URL(request.url),path=url.pathname
     if(path==='/play')return activity(request,env.PLAY)
-    if(path==='/play/live')return live(request,env.PLAY)
-    if(path==='/play/attempt')return attempts(request,env.PLAY)
     if(path==='/vitals')return vitals(request,env.PLAY)
-    if(path.startsWith('/race/'))return race(request,env)
     const move=moved(request,env.HOME)
     if(move)return move
     const response=await serve(request,env,url,path)
@@ -115,11 +109,5 @@ export default {
       response.headers.set('X-Frame-Options','DENY')
     }
     return response
-  },
-  // The leaderboard's counts of players, all of them and those who have
-  // started a race, recounted on the schedule in the Worker config
-  // (triggers.crons).
-  async scheduled(controller,env,ctx){
-    ctx.waitUntil(recount(env.PLAY))
   }
 }

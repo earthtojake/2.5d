@@ -14,6 +14,7 @@ import { droplets } from './wet.js'
 import { wallContacts } from './climb.js'
 import { cadence, poseHold } from './cadence.js'
 import { director } from './phases.js'
+import { brawl } from './brawl.js'
 
 const u = value => ({value})
 
@@ -88,12 +89,13 @@ export function makePlayer(asset, shared = {}, look = {}) {
   const follow = hairSpring(table,root)
   const hold = poseHold(bones)
   const direct = director()
+  const fighting = brawl(root, bones)
   const wrists = [new T.Vector3(), new T.Vector3()]
   const where = new T.Vector3()
   const draft = new T.Vector3()
   const up = new T.Vector3(0,1,0)
   let spray
-  const player={root,update,wear,feet,eyes,wrists,action:null,wallContacts:wallContacts(table),cadence,pace:hold.pace,
+  const player={root,update,wear,feet,eyes,wrists,action:null,wallContacts:wallContacts(table),cadence,pace:hold.pace,fight:fighting,
     get outfit(){return worn}}
   // An outfit repaints the colours as cut, once, when it changes. The
   // first change keeps a copy of them; until then the figure is untouched.
@@ -122,6 +124,8 @@ export function makePlayer(asset, shared = {}, look = {}) {
     action=direct(action,dt,reset)
     hold.restore()
     animate(t,dt,speed,reset,action)
+    // Strikes, blocks and dodges from a fight, over the pose just made.
+    if(!reset) fighting.apply(dt)
     follow(dt,reset,uniforms.curlLag.value)
     if(hold.apply(t,dt,reset,action,feet.stunt)) root.updateMatrixWorld(true)
     const velocity = action?.velocity || where.set(0,0,speed).applyAxisAngle(up,root.rotation.y)

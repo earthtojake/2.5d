@@ -16,6 +16,13 @@ const feet=[{},{}]
 const seated=a=>a.seatHeight!==undefined||a.role==='sit'
 const height=a=>(a.seatHeight??.618)/a.scale
 
+// Turn a mounted bone about its own long axis through height y.
+const turnM=new Matrix4(),turnT=new Matrix4()
+function turnAbout(i,y,a){
+  if(!a)return
+  bones[i].multiply(turnT.makeTranslation(0,y,0)).multiply(turnM.makeRotationY(a)).multiply(turnT.makeTranslation(0,-y,0))
+}
+
 // Move a bind-space pivot onto its posed position.
 function mount(i,x,y,p,a=0,b=0,c=0,order='YXZ'){
   const m=bones[i].makeRotationFromEuler(angles.set(a,b,c,order))
@@ -94,14 +101,31 @@ function plant(a,d,s,p) {
     const feet=a.role==='watch'?.196+s*.016*a.side:.407+.436*(seat-.44)+s*.051*a.side
     ankle.set(x*1.18,ankleY*cos(pitch)+.177*sin(pitch),feet)
     yaw=s*.177
+  }else if(a.fight&&a.react){
+    // A fighter's base: square and a little wide; the stance itself, the
+    // steps and the falls come from a.react.feet.
+    ankle.set(x*1.3,ankleY,0)
+    yaw=s*.18
   }else{
     const lead=s===a.side,turn=sin(a.seed*2.57)
     yaw=s*(lead?.235+.151*turn:.112-.048*turn)
     const width=lead?1.108+.157*sin(a.seed):1.021
     ankle.set(x*width,ankleY,.019+s*a.side*(.074+.035*turn))
   }
-  pole.set(.11*s,0,1)
+  // A fighter's foot where the blow, the step or the fall put it, and the
+  // knee bent the way the body needs: up when lying on the back, down
+  // when kneeling.
+  const R=a.react
+  if(R){
+    const F=R.feet[s>0?0:1]
+    ankle.x+=F[0];ankle.y+=F[1];ankle.z+=F[2]
+    if(F[1]>.02)pitch+=Math.min(.5,F[1]*2)
+  }
+  pole.set(.11*s,R?R.kneeUp:0,1)
+  if(R)ankle.y=Math.max(ankle.y,.06)
   bend(hip,ankle,hipY-kneeY,kneeY-ankleY,knee)
+  // Not through the street.
+  if(R)knee.y=Math.max(knee.y,.07)
   limb(i,x,hipY,hipY-kneeY,hip,knee)
   limb(i+1,x,kneeY,kneeY-ankleY,knee,ankle)
   mount(i+2,x,ankleY,ankle,pitch,yaw)
@@ -118,7 +142,85 @@ function plant(a,d,s,p) {
   foot.kz=knee.z
 }
 
+// A street fighter's arms, from the fight's own state (`a.fight`, set by
+// game/street/figures.js): a guard with the fists at the chin, the striking
+// fist drawn back through the windup and driven out on the blow, the arms
+// over the head when hit, pinned to the sides by webbing, flung out in the
+// air. Targets are in the chest's frame, as the walking arms' are.
+const fist=new Vector3(),tip=new Vector3()
+const lerp3=(v,x,y,z,k)=>v.set(v.x+(x-v.x)*k,v.y+(y-v.y)*k,v.z+(z-v.z)*k)
+function fightArm(a,d,s,t){
+  const f=a.fight, i=shoulder(s), x=d.shoulder*s
+  const hand=s===f.hand, k=clamp(f.k??0)
+  // Fighters carry nothing: whatever the design holds on its luggage bone
+  // (a newspaper, a case) goes, or it would hang where the last walker
+  // posed it.
+  if(s>0)bones[luggage].makeScale(1e-4,1e-4,1e-4).setPosition(0,hipY,0)
+  socket.set(x,shoulderY,0).applyMatrix4(bones[1])
+  // The guard: lead fist higher and further out, a small bob.
+  const bob=.012*sin(t*6.3+a.seed+s)
+  fist.set(s*(hand?.15:.11),(hand?1.31:1.36)+bob,hand?.2:.3)
+  switch(f.state){
+    case 'windup':
+      // Draw the striking fist back and up; the other stays on guard.
+      if(hand)lerp3(fist,s*.25,1.34,-.1,smooth(k))
+      break
+    case 'strike':
+      // Drive it out to full reach, then let it come back.
+      if(hand){const out=k<.35?smooth(k/.35):1-.6*smooth((k-.35)/.65);lerp3(fist,s*.05,1.4,.58,out)}
+      break
+    case 'flinch': case 'stagger':
+      lerp3(fist,s*.1,1.53+.03*sin(t*23+s),.17,1)
+      break
+    case 'webbed':
+      lerp3(fist,s*.24,1.02,.03,1)
+      break
+    case 'air': case 'down':
+      lerp3(fist,s*.42,1.5+.08*sin(t*11+s),.08,1)
+      break
+    // Hit reactions (research/combat-animation.md §4.5): fists thrown up
+    // and back by a blow to the face, both hands to the belly, arms flung
+    // out in a spin, and limp, then out flat, when beaten.
+    case 'snap': lerp3(fist,s*.35,1.45,-.05,1-smooth((k-.3)/.7)); break
+    case 'fold': lerp3(fist,s*.08,1.05,.2,1-smooth((k-.75)/.25)); break
+    case 'spin': case 'slide': lerp3(fist,s*.5,1.45,.2,1-smooth((k-.6)/.4)); break
+    case 'ko': lerp3(fist,s*(.3+.45*k),.95+.1*k,.05,1); break
+  }
+  // Where the body's own movement puts the fist (game/street/react.js):
+  // the blow, the fall, the aim, over the guard by its weight.
+  const A=a.react?.arms
+  if(A&&A.w>0){const at=A.at[s>0?0:1];lerp3(fist,at[0],at[1],at[2],Math.min(1,A.w))}
+  wrist.copy(fist).applyMatrix4(bones[1])
+  // A hand meets the street rather than going through it.
+  if(a.react)wrist.y=Math.max(wrist.y,.05)
+  // Elbows out and down from the chest itself, so a body lying or
+  // tumbling bends its arms the same way a standing one does.
+  pole.set(.55*s,-.55,-.62)
+  if(a.react)pole.transformDirection(bones[1])
+  bend(socket,wrist,shoulderY-elbowY,elbowY-wristY,elbow)
+  // Lying down, an elbow bent the standing way would go into the street:
+  // bend it out and up instead, and failing that rest it on the street.
+  if(a.react&&elbow.y<.06){
+    pole.set(.7*s,0,0).transformDirection(bones[1]);pole.y+=.3
+    bend(socket,wrist,shoulderY-elbowY,elbowY-wristY,elbow)
+    elbow.y=Math.max(elbow.y,.06)
+  }
+  limb(i,x,shoulderY,shoulderY-elbowY,socket,elbow)
+  limb(i+1,x,elbowY,elbowY-wristY,elbow,wrist,true)
+  // The hand carries on along the forearm, a closed fist; flat on the
+  // street it bends back at the wrist rather than go through.
+  tip.subVectors(wrist,elbow).normalize().multiplyScalar(.09).add(wrist)
+  if(a.react&&tip.y<.02){tip.y=.02;tip.sub(wrist).normalize().multiplyScalar(.09).add(wrist)}
+  limb(i+2,x,wristY,.09,wrist,tip,true)
+  const arm=feet[s>0?0:1]
+  arm.sx=socket.x;arm.sy=socket.y;arm.sz=socket.z
+  arm.ex=elbow.x;arm.ey=elbow.y;arm.ez=elbow.z
+  arm.wx=wrist.x;arm.wy=wrist.y;arm.wz=wrist.z
+  arm.px=tip.x;arm.py=tip.y;arm.pz=tip.z
+}
+
 function arms(a,d,s,p,t,beat,sip){
+  if(a.fight)return fightArm(a,d,s,t)
   const i=shoulder(s),x=d.shoulder*s,prop=d.prop
   const walking=a.role==='walk', sitting=seated(a),cart=a.role==='cart'
   const paper=prop==='paper',bag=s>0&&(prop==='case'||prop==='tote'||prop==='clutch')
@@ -363,12 +465,26 @@ export function pose(a,t,buffer,base) {
   const roll=playing?.131*a.balance*a.side:
     walk?.071*sin(phase+.058)+.019*bearing:jog?.031*sin(phase+.06):
     sitting?.009*beat:waiting?.092*balance*a.side+.031*bearing:.031*beat+.048*a.side
-  mount(0,0,hipY,hip.set(side,y,0),0,-.149*step,.717*roll)
+  // A fighter taking a blow (game/street/figures.js sets a.react): the
+  // hips, chest and head turn and lean on their own, the hips shift back
+  // and drop with the knees, and the arms and legs follow from there.
+  // Radians; pitch + leans forward; off is metres [back, side, up].
+  // Each also turns about its own long axis (index 3): a body lying on its
+  // back rolls onto its side.
+  const R=a.react
+  if(R){
+    mount(0,0,hipY,hip.set(side+R.off[1],y-.25*R.knee+R.off[2],-R.off[0]),R.hips[0],-.149*step+R.hips[1],.717*roll+R.hips[2])
+    turnAbout(0,hipY,R.hips[3])
+  }else mount(0,0,hipY,hip.set(side,y,0),0,-.149*step,.717*roll)
   spine.set(0,1.043,0).applyMatrix4(bones[0])
   const rotation=(walk?.217:.133)*step+.055*beat+conversation*.195*a.side+
     (waiting?a.partner*(.311*interest-.047)+.087*a.side*voice:0)
-  mount(1,0,1.043,spine,pitch+.016*beat-.081*attention,
-    rotation+.26*attention*(a.lookSide??0),-roll+.014*beat-.083*a.aside)
+  // A fighter down the sights of a gun holds still: the idle sway would
+  // swing the muzzle off whoever it is aimed at.
+  const steady=R?1-clamp(R.aim??0):1
+  mount(1,0,1.043,spine,pitch+.016*beat-.081*attention+(R?R.chest[0]:0),
+    rotation*steady+.26*attention*(a.lookSide??0)+(R?R.chest[1]:0),(-roll+.014*beat)*steady-.083*a.aside+(R?R.chest[2]:0))
+  if(R)turnAbout(1,1.043,R.chest[3])
   const reading=d.prop==='phone'||d.prop==='paper'||d.prop==='ticket'
   const music=d.prop==='guitar'
   if(music){
@@ -383,6 +499,8 @@ export function pose(a,t,buffer,base) {
   if(watch||jog||playing)look*=.39
   if(watch)look+=conversation*.711*a.side
   look+=a.glance
+  // A fighter keeps their eyes on the fight.
+  if(a.fight)look=.06*beat
   if(waiting)look=(.496+.523*interest+.133*voice)*a.partner+.104*beat+a.glance
   let tilt=(waiting?(reading?.46*(1-interest):.076)+.043*voice*sin(t*5.46+a.seed):
     a.role==='piano'?.35:music?.162+.226*beat:playing?.093+.391*a.eyes:reading?.37:watch?.029-conversation*.06:sitting?.124:.074)+.054*beat+(walk||jog?.019*sin(2*phase-.861):small)
@@ -391,8 +509,9 @@ export function pose(a,t,buffer,base) {
     tilt-=attention*(a.lookHeight+tilt)
   }
   spine.set(0,headY,0).applyMatrix4(bones[1])
-  mount(2,0,headY,spine,tilt-.064*Math.abs(a.glance)-.079*sip,
-    look*(1-sip)+.109*sip*(d.cupSide??1),.046*beat-.43*roll+.05*bearing+(waiting?.061*nod*a.side:0))
+  mount(2,0,headY,spine,tilt-.064*Math.abs(a.glance)-.079*sip+(R?R.head[0]:0),
+    look*(1-sip)+.109*sip*(d.cupSide??1)+(R?R.head[1]:0),.046*beat-.43*roll+.05*bearing+(waiting?.061*nod*a.side:0)+(R?R.head[2]:0))
+  if(R)turnAbout(2,headY,R.head[3])
   for(let i=0;i<2;i++){
     const s=1-i*2, f=(p+.5*i)%1
     plant(a,d,s,f)

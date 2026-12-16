@@ -257,11 +257,16 @@ function giveRoom(nearby,player){
 
 // The camera can pass behind a waiting passenger in a narrow street.
 // Keep the silhouette of the player readable through that brief crossing.
-function visibility(a,eye,player){
+export function visibility(a,eye,player){
   const x=a.x-eye.x,z=a.z-eye.z
   const ground=a.y-eye.y
   const top=ground+(a.seatHeight??0)+(a.seatHeight===undefined?1.79:.952)*a.scale
   const near=x*x+z*z+Math.max(0,ground,-top)**2
+  // Someone in the fight with the player (game/street/figures.js marks
+  // them solid) is what the shot is about: an attacker behind the player
+  // or a body at their feet stays drawn. Only the camera inside them
+  // clears them.
+  if(a.solid)return smooth((Math.sqrt(near)-.34)*3.42)
   const u=player.x-eye.x,v=player.z-eye.z,len2=u*u+v*v
   const overlap=(x-u)**2+(z-v)**2+Math.max(0,Math.abs(player.y-a.y)-1.027)**2
   const crowded=overlap<.412

@@ -46,7 +46,7 @@ export function study(ctx,game){
       rise:lens.rise,arm:lens.arm,fov:camera.fov,frame:renderer.info.render.frame,
       calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
       textures:renderer.info.memory.textures,reversed:camera.reversedDepth,mark:game.listen().mark,
-      race:game.race.state,sound}
+      sound}
   }
   // A map of what a vertical ray meets first, from one height towards
   // another, every `step` metres: the roofs from above, or from the street
