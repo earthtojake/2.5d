@@ -3,7 +3,7 @@ import {freeFlight} from './performance.js'
 import {swimming} from './swim.js'
 import {descent} from './descent.js'
 import {hang,hangShapes} from './hang.js'
-import {flips,room as roomFor} from './tricks.js'
+import {flips,room as roomFor,airLeft} from './tricks.js'
 import {crawlGait,strike,GAIT} from './climb.js'
 import * as T from 'three'
 import { V, X, Y, Z, PI, TAU, sin, cos, min, max, smooth, sat, mix } from './atelier.js'
@@ -730,6 +730,8 @@ export function acrobat({rig,root,uniforms}) {
       overlay(open,crest,beat,v)
       if(trick && !flips[trick]) overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
     }
+    // A twist or a roll off a roof draws the limbs in as one from a release does.
+    if(trick && !flips[trick] && beat.origin!=='release') overlay(sin(PI*smooth(0,1,trickTime/trickSpan))**.6*(1-brake),drawIn,beat,v)
     overlay(dive,plunge,beat,v)
     overlay(freefall*(1-brake),highDive,beat,v)
     // A tucked flip keeps its ball over a fast fall too.
@@ -1626,6 +1628,30 @@ export function acrobat({rig,root,uniforms}) {
       castSpan=t-surfaced<.48 ? .152 : .114+max(.104*arrest,.061*fast,mode==='jump' ? .025 : 0)
       castSpan=max(castSpan,.61*recover)
       drawTime=.166+max(.098*arrest,.055*fast)
+    }
+    // Free in the air with time to spare, off a roof, a jump or long after
+    // a release, she plays: a flip, a twist or a barrel roll now and then,
+    // never the same twice running. Drawn only, like every trick.
+    if(!reset && !change && action.mode==='air' && !trick && !somersault && !hoist && !action.dive &&
+      !action.anchor && t>=nextTurn && beat.age>.22 && airLeft(action)>1.2 && (action.touchdown??Infinity)>.9) {
+      const open=['front','back','twist','barrel'].filter(n=>n!==lastTrick && (!flips[n] || roomFor(action,flips[n].span)))
+      const n=(beat.variation*7.31+t*1.618)%1
+      const pick=open[Math.floor(n*open.length)]
+      if(pick) {
+        trick=lastTrick=pick
+        trickTime=1e-4
+        if(flips[pick]) {
+          trickSpan=flips[pick].span
+          trickSide=flips[pick].side
+          trickAxis.copy(X)
+        } else {
+          trickSpan=pick==='twist' ? .62 : .56
+          trickSide=n<.5 ? 1 : -1
+          trickAxis.copy(action.velocity).applyAxisAngle(Y,-root.rotation.y).normalize()
+          if(pick==='twist' || !(trickAxis.lengthSq()>.5)) trickAxis.copy(Y)
+        }
+        nextTurn=t+1.6+1.4*n
+      }
     }
     riding=hoist
     if(reset || !mode) {

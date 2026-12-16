@@ -44,18 +44,18 @@
 // couriers in slate, the Tollmen in ochre vests, the Overtime Crew in navy
 // and orange work clothes. `lead` dresses the crew's lead the same in every
 // story he is in. Builds with nothing in their hands only (figures.js LOOKS).
-const OVERTIME = { name: 'The Overtime Crew', lead: 'Mags', member: 'Overtime',
+const OVERTIME = { name: 'The Night Shift', lead: 'Big Maggie', member: 'Overtime',
   look: { lead: [11, 0], melee: [[11, 0], [9, 1]], ranged: [[15, 0]], heavy: [[9, 1]] } }
-const COURIERS = { name: 'Corrigan\'s couriers', lead: 'Corrigan', member: 'Courier',
+const COURIERS = { name: 'Frankie Red\'s couriers', lead: 'Frankie Red', member: 'Courier',
   look: { lead: [11, 1], melee: [[11, 1], [24, 1]], ranged: [[24, 1]], heavy: [[15, 1]] } }
-const TOLLMEN = { name: 'The Tollmen', lead: 'Mr. Abernethy', member: 'Tollman',
+const TOLLMEN = { name: 'The Tollmen', lead: 'Mr. Penny', member: 'Tollman',
   look: { lead: [25, 0], melee: [[23, 1]], ranged: [[23, 1]], heavy: [[25, 0]] } }
 
 export const STORIES = {
   mugging: {
-    crew: { name: 'The Talkers', lead: 'Dace', member: 'Talker',
+    crew: { name: 'The Smooth Talkers', lead: 'Slick Vinnie', member: 'Talker',
       look: { melee: [[16, 0], [19, 1]] } },
-    victim: { name: 'Mr. Oyelaran', design: 14 },
+    victim: { name: 'Mr. Lewis', design: 14 },
     place: 'alley',
     scene: 'cornered',
     relay: [
@@ -67,16 +67,16 @@ export const STORIES = {
       ['crew', 'What is in the bag? Is that rice? He has got rice.'],
       ['victim', 'It is for my daughter. Please, it is only shopping.'],
     ], [
-      ['crew', 'Dace, he has a bus pass. Do we take bus passes?'],
+      ['crew', 'Slick Vinnie, he has a bus pass. Do we take bus passes?'],
       ['lead', 'We take everything. That is the job. Wallet, uncle.'],
       ['victim', 'I have worked all night. Let an old man go home.'],
     ]],
     barks: {
       notice: ['Oh, come on. Tonight?', 'Nobody move. Especially you, bird.'],
       fight: ['Hold still, hold still!', 'Get round him, get round!', 'Somebody hit him!', 'Watch his hands!',
-        ['crew', 'Dace, he is not even out of breath!']],
-      losing: [['crew', 'Dace, this is not the plan!'], ['lead', 'I said quick. This is not quick.']],
-      down: ['I was going to give the rice back.', 'Ow. Fine. Fine.', ['crew', 'Tell Dace I tried.']],
+        ['crew', 'Slick Vinnie, he is not even out of breath!']],
+      losing: [['crew', 'Slick Vinnie, this is not the plan!'], ['lead', 'I said quick. This is not quick.']],
+      down: ['I was going to give the rice back.', 'Ow. Fine. Fine.', ['crew', 'Tell Slick Vinnie I tried.']],
       flee: ['Keep the rice! Keep it!', 'I am going home to my mum.'],
     },
     pleas: ['Please, I have nothing worth this.', 'Leave me be, I beg you.'],
@@ -93,16 +93,16 @@ export const STORIES = {
       { tone: 'thread', gesture: 'point', leave: 'walk', lines: [
         'The tall one. I know his mother. Laundrette on the corner.',
         'They talk about a man who pays them in vouchers. A collector.',
-      ], lead: { kind: 'menace', relay: 'His tip was good. Brannock is wrecking a laundrette',
-        close: 'The laundrette is open again. Mr. Oyelaran sends rice.' } },
+      ], lead: { kind: 'menace', relay: 'His tip was good. Brick Brannock is wrecking a laundrette',
+        close: 'The laundrette is open again. Mr. Lewis sends rice.' } },
     ],
     failed: { relay: 'They took the bag and ran. He is shaken but walking home.' },
   },
 
   snatch: {
-    crew: { name: 'Pip and the Quicks', lead: 'Pip', member: 'Quick',
+    crew: { name: 'Quick Eddie’s crew', lead: 'Quick Eddie', member: 'Quick',
       look: { melee: [[19, 2], [25, 2]] } },
-    victim: { name: 'Hana', design: 2 },
+    victim: { name: 'Hannah', design: 2 },
     place: 'camera bag',
     scene: 'tug',
     relay: [
@@ -112,16 +112,16 @@ export const STORIES = {
     chatter: [[
       ['lead', 'Let go of the strap, lady. It is not worth the arm.'],
       ['victim', 'Those cards are a wedding! Two hundred people!'],
-      ['crew', 'Pip, she is not letting go. Pip, she bit me.'],
+      ['crew', 'Quick Eddie, she is not letting go. Quick Eddie, she bit me.'],
     ], [
       ['victim', 'Give it back! There is a whole marriage in there!'],
       ['lead', 'Then they should have hired a better photographer.'],
-      ['crew', 'Pip, people are looking. Pip, people are filming.'],
+      ['crew', 'Quick Eddie, people are looking. Quick Eddie, people are filming.'],
     ]],
     barks: {
       notice: ['Leg it!', 'Bird! Go, go, go!'],
       fight: ['You cannot catch all of us!', 'Split up! Split up!', 'He is on the wall! Why is he on the wall?',
-        ['crew', 'Pip, who has the bag? Who has it?']],
+        ['crew', 'Quick Eddie, who has the bag? Who has it?']],
       losing: ['Why is he so fast?', 'This bag is not worth this!'],
       down: ['Take it, take the bag!', 'My trainers are new...', 'I am having a lie down.'],
       flee: ['I never saw a bag in my life!', 'I am retiring! Today!'],
@@ -141,12 +141,12 @@ export const STORIES = {
         'Keep an eye out for a grey bag with a duck on it. Please.',
       ] },
     ],
-    failed: { relay: 'The thief got clear with the bag. Hana is filing a report.' },
+    failed: { relay: 'The thief got clear with the bag. Hannah is filing a report.' },
   },
 
   robbery: {
     crew: OVERTIME,
-    victim: { name: 'Teodor', design: 12, with: { name: 'Lia', design: 6 } },
+    victim: { name: 'Tony', design: 12, with: { name: 'Gina', design: 6 } },
     place: 'corner shop',
     scene: 'doorway',
     relay: [
@@ -156,26 +156,26 @@ export const STORIES = {
     chatter: [[
       ['crew', 'Is this our third tonight or our fourth?'],
       ['lead', 'Ninety seconds, people. Till, cigarettes, out.'],
-      ['Lia', 'Dad, I am filming. Dad, they are on camera.'],
+      ['Gina', 'Dad, I am filming. Dad, they are on camera.'],
     ], [
       ['lead', 'Who brought the bags? I said bring the big bags.'],
-      ['crew', 'These are the big bags, Mags. The shop is just small.'],
+      ['crew', 'These are the big bags, Big Maggie. The shop is just small.'],
       ['victim', 'Take it and go. Just go, before my daughter sees you.'],
     ]],
     barks: {
       notice: [['lead', 'Time is up, time is up!'], ['lead', 'Clock is running, deal with him!']],
-      fight: ['Somebody watch the door!', ['crew', 'Mags, he has got friends upstairs?'],
-        'Ninety seconds! We had ninety seconds!', ['crew', 'Is this in the job description, Mags?'],
+      fight: ['Somebody watch the door!', ['crew', 'Big Maggie, he has got friends upstairs?'],
+        'Ninety seconds! We had ninety seconds!', ['crew', 'Is this in the job description, Big Maggie?'],
         ['lead', 'Keep the bags off the floor!'], 'Who is on the clock? Somebody watch the clock!'],
-      losing: ['I am not paid enough for this.', ['crew', 'Mags, I want a raise. Or out.']],
+      losing: ['I am not paid enough for this.', ['crew', 'Big Maggie, I want a raise. Or out.']],
       down: ['Tell my union.', 'I am on my break. I am on my break.', 'Put me down as off sick.'],
       flee: ['Clocking off! Clocking off!', 'Overtime is cancelled!'],
     },
-    pleas: ['Take the till, leave my daughter alone!', 'Lia, stay down!'],
+    pleas: ['Take the till, leave my daughter alone!', 'Gina, stay down!'],
     after: [
       { tone: 'proud', gesture: 'heart', leave: 'walk', lines: [
         'Twenty-two years and nobody has ever taken this shop from me.',
-        ['Lia', 'Dad. Dad, I got all of it. You were brave. Sort of.'],
+        ['Gina', 'Dad. Dad, I got all of it. You were brave. Sort of.'],
         'Sort of. She gets that from her mother.',
       ] },
       { tone: 'warm', gesture: 'bow', leave: 'walk', lines: [
@@ -183,18 +183,18 @@ export const STORIES = {
         'Not the good coffee. Anything else.',
       ] },
       { tone: 'thread', gesture: 'point', leave: 'phone', lines: [
-        ['Lia', 'I got the van plate. They keep saying "the yard by the canal".'],
+        ['Gina', 'I got the van plate. They keep saying "the yard by the canal".'],
         'Go. Go, before they move it. I will call the police.',
       ], lead: { kind: 'standoff', story: 'canalyard',
-        relay: 'The van from the shop job. The Overtime Crew are loading it by the canal',
-        close: 'That was the Overtime Crew\'s yard. Lia\'s video did the rest.' } },
+        relay: 'The van from the shop job. The Night Shift are loading it by the canal',
+        close: 'That was the Overtime Crew\'s yard. Gina\'s video did the rest.' } },
     ],
     failed: { relay: 'They cleared the till and left. Nobody hurt. The daughter filmed it.' },
   },
 
   grab: {
     crew: COURIERS,
-    victim: { name: 'Ines Albu', design: 8 },
+    victim: { name: 'Inez Alvarez', design: 8 },
     place: 'van',
     scene: 'dragged',
     relay: [
@@ -206,15 +206,15 @@ export const STORIES = {
       ['victim', 'I have not told anyone! I have not told anyone anything!'],
       ['lead', 'Then you have nothing to worry about. Inside. Now.'],
     ], [
-      ['crew', 'Corrigan, she keeps grabbing the door.'],
+      ['crew', 'Frankie Red, she keeps grabbing the door.'],
       ['lead', 'Then take her hands off the door. Politely.'],
       ['victim', 'Help! Somebody! They are not couriers!'],
     ]],
     barks: {
       notice: ['Get her in the van!', ['lead', 'Quietly. Deal with it quietly.']],
-      fight: ['Keep him off the van!', 'Doors, someone get the doors!', ['crew', 'Corrigan, he is under the van!'],
+      fight: ['Keep him off the van!', 'Doors, someone get the doors!', ['crew', 'Frankie Red, he is under the van!'],
         ['lead', 'Quietly, I said. Quietly!']],
-      losing: ['This was supposed to be quiet.', ['crew', 'Corrigan, we have to go!']],
+      losing: ['This was supposed to be quiet.', ['crew', 'Frankie Red, we have to go!']],
       down: ['You have no idea who you have annoyed.', 'Not my van. Not my van.', 'Mr. Pell will hear of this.'],
       flee: ['Drive! Leave it, drive!', ['crew', 'Somebody tell Pell it was not me!']],
     },
@@ -225,7 +225,7 @@ export const STORIES = {
         'I found a second ledger. They know I found it.',
         'There is a lock-up on the river road. That is where the crates go.',
       ], lead: { kind: 'standoff', story: 'lockup',
-        relay: 'Ines Albu\'s lock-up. Corrigan\'s couriers are guarding crates there',
+        relay: 'Inez Alvarez\'s lock-up. Frankie Red\'s couriers are guarding crates there',
         close: 'The crates are evidence now. Ines can sleep tonight.' } },
       { tone: 'shaken', gesture: 'hold', leave: 'sit', lines: [
         'I am fine. I am fine. My hands will not stop.',
@@ -284,13 +284,13 @@ export const STORIES = {
         'A shop takes them apart near the junction. Benny said it out loud.',
       ], lead: { kind: 'robbery', story: 'chopshop',
         relay: 'Rae\'s tip. A chop shop near the junction, and a mechanic kept there',
-        close: 'That chop shop is finished. Wynn is going home. Rae\'s boy is still asleep.' } },
+        close: 'That chop shop is finished. Winnie is going home. Rae\'s boy is still asleep.' } },
     ],
     failed: { relay: 'They took the car. Rae got her boy out first. Both safe.' },
   },
 
   hostage: {
-    crew: { name: 'Wendell\'s lot', lead: 'Wendell', member: 'Lookout',
+    crew: { name: 'Wild Wendell\'s lot', lead: 'Wild Wendell', member: 'Lookout',
       look: { lead: [23, 0], melee: [[16, 3], [11, 3]], ranged: [[22, 1]] } },
     victim: { name: 'Gus', design: 15 },
     place: 'deli',
@@ -304,15 +304,15 @@ export const STORIES = {
       ['victim', 'Son, your suit is three sizes too big. Who dressed you?'],
       ['lead', 'It was my dad\'s! Stop talking about the suit!'],
     ], [
-      ['crew', 'Wendell, we said in and out. This is not in and out.'],
+      ['crew', 'Wild Wendell, we said in and out. This is not in and out.'],
       ['lead', 'He would not open the till! What was I meant to do?'],
       ['victim', 'Ask nicely, maybe. Have you tried asking nicely?'],
     ]],
     barks: {
       notice: [['lead', 'Stay back! I have got him!'], ['lead', 'Nobody move or the deli man gets it!']],
-      fight: ['Do something, do something!', 'Is he allowed to do that?', ['crew', 'Wendell, mind the deli window!'],
+      fight: ['Do something, do something!', 'Is he allowed to do that?', ['crew', 'Wild Wendell, mind the deli window!'],
         'I did not sign up for a bird!'],
-      losing: ['This is going really badly.', ['crew', 'Wendell, let him go, man!']],
+      losing: ['This is going really badly.', ['crew', 'Wild Wendell, let him go, man!']],
       down: ['I just wanted the takings.', ['lead', 'Tell my dad sorry about the suit.'], 'The pavement is very cold.'],
       flee: ['I quit! I quit crime!', 'I am going to get a proper job!'],
     },
@@ -351,12 +351,12 @@ export const STORIES = {
     ], [
       ['lead', 'Sign here, here, and here. Initial the threat.'],
       ['victim', 'I am not signing your nonsense. Get off my pitch.'],
-      ['crew', 'She said nonsense, Mr. Abernethy. Is that a fine?'],
+      ['crew', 'She said nonsense, Mr. Penny. Is that a fine?'],
     ]],
     barks: {
       notice: [['lead', 'Unlicensed interference! Write him up!'], 'That is a fine. That is a big fine.'],
       fight: ['Clipboards up!', 'Section four, sub-clause: get him!', ['lead', 'This is an official inspection!'],
-        'Fine him! Fine him double!', ['crew', 'Mr. Abernethy, which form is this?']],
+        'Fine him! Fine him double!', ['crew', 'Mr. Penny, which form is this?']],
       losing: ['This is not in the regulations.', ['crew', 'I want to speak to a supervisor!']],
       down: ['I am filing a complaint.', 'My vest... my lovely vest...', 'This will go on your record.'],
       flee: ['The office is closed! Closed!', 'Appeal rejected! Running!'],
@@ -376,7 +376,7 @@ export const STORIES = {
         'Number four is the flower stall two streets over. Tonight.',
       ], lead: { kind: 'racket', story: 'flowerstall',
         relay: 'Rosa\'s list was right. The Tollmen are at the flower stall',
-        close: 'Two off the list. Pia kept her stall. They are calling it the Rosa rule.' } },
+        close: 'Two off the list. Mia kept her stall. They are calling it the Rosa rule.' } },
     ],
     failed: { relay: 'The Tollmen took their fee and moved on. Rosa is packing up.' },
   },
@@ -384,7 +384,7 @@ export const STORIES = {
   brawl: {
     crew: { name: 'The wedding party', lead: 'Cousin Dex', member: 'Guest',
       look: { melee: [[13, 0], [13, 2], [8, 1], [11, 3]], ranged: [[8, 3]] } },
-    victim: { name: 'Odette', design: 13 },
+    victim: { name: 'Grace', design: 13 },
     place: 'wedding',
     scene: 'surrounded',
     relay: [
@@ -427,14 +427,14 @@ export const STORIES = {
   },
 
   standoff: {
-    crew: { name: 'Kestrel Row', lead: 'Jojo', member: 'Kestrel',
+    crew: { name: 'The Rooftop Kings', lead: 'Jojo', member: 'Kestrel',
       look: { melee: [[16, 1], [22, 2]], ranged: [[16, 1]], heavy: [[15, 3]] } },
     victim: { name: 'Mrs. Vale', design: 1, unseen: true },
     place: 'corner',
     scene: 'corner',
     relay: [
       'Armed group holding a corner. A resident is calling from her window',
-      'Kestrel Row are holding the corner. Shots fired at a window',
+      'The Rooftop Kings are holding the corner. Shots fired at a window',
     ],
     chatter: [[
       ['lead', 'This corner is ours now. Tell the street.'],
@@ -447,11 +447,11 @@ export const STORIES = {
     ]],
     barks: {
       notice: [['lead', 'It is him. Positions!'], 'Light him up!'],
-      fight: ['Hold the corner!', 'Do not let him near the steps!', ['lead', 'Kestrel Row does not move!'],
+      fight: ['Hold the corner!', 'Do not let him near the steps!', ['lead', 'The Rooftop Kings does not move!'],
         'Get him off the steps!', ['crew', 'Jojo, the old lady is cheering for him!'], 'Keep the corner! Keep it!'],
       losing: [['crew', 'Jojo, we cannot hold it!'], 'The corner is not worth it, man!'],
       down: ['Tell my mum I was at work.', 'This corner hates me.', 'I want a different corner.'],
-      flee: ['It is yours! Have the corner!', 'Kestrel Row, fall back!'],
+      flee: ['It is yours! Have the corner!', 'The Rooftop Kings, fall back!'],
     },
     pleas: [['Mrs. Vale', 'Mind yourself down there!']],
     after: [
@@ -469,13 +469,13 @@ export const STORIES = {
         ['Mrs. Vale', 'Tell him I still have his book report. It was very good.'],
       ] },
     ],
-    failed: { relay: 'Kestrel Row still hold the corner. Mrs. Vale has closed her curtains.' },
+    failed: { relay: 'The Rooftop Kings still hold the corner. Mrs. Vale has closed her curtains.' },
   },
 
   pack: {
-    crew: { name: 'Fenn\'s dogs', lead: 'Fenn', member: 'Handler',
+    crew: { name: 'Dogface Fenn\'s dogs', lead: 'Dogface Fenn', member: 'Handler',
       look: { melee: [[24, 0], [9, 3]], ranged: [[8, 2]] } },
-    victim: { name: 'Kwame', design: 3 },
+    victim: { name: 'Marcus', design: 3 },
     place: 'courier',
     scene: 'circled',
     relay: [
@@ -485,19 +485,19 @@ export const STORIES = {
     chatter: [[
       ['lead', 'Come down, courier. The dogs only want to say hello.'],
       ['victim', 'I have a signature required! I need a signature!'],
-      ['crew', 'Fenn, the big one is eating his parcel.'],
+      ['crew', 'Dogface Fenn, the big one is eating his parcel.'],
     ], [
       ['victim', 'I am on a schedule! I have eleven more drops!'],
       ['lead', 'Make it ten. The dogs like that one.'],
-      ['crew', 'Fenn, she has got the parcel open. It is socks.'],
+      ['crew', 'Dogface Fenn, she has got the parcel open. It is socks.'],
     ]],
     barks: {
       notice: [['lead', 'Let them off the lead!'], ['lead', 'Get him, girls!']],
-      fight: ['Go round him, go round!', 'Heel! No, not heel, bite!', ['crew', 'Fenn, the small one is licking him!'],
+      fight: ['Go round him, go round!', 'Heel! No, not heel, bite!', ['crew', 'Dogface Fenn, the small one is licking him!'],
         ['lead', 'Get in there, girls!'], 'Mind the dogs! Mind my feet!', 'Fetch! Fetch him!'],
-      losing: ['The dogs are not listening!', ['crew', 'Fenn, they like him!']],
+      losing: ['The dogs are not listening!', ['crew', 'Dogface Fenn, they like him!']],
       down: ['Who is a good boy... not me...', 'My dogs...', 'Sit. Stay. That means me.'],
-      flee: [['lead', 'Come on, girls! Home!'], ['crew', 'Fenn is leaving! Dogs, follow Fenn!']],
+      flee: [['lead', 'Come on, girls! Home!'], ['crew', 'Dogface Fenn is leaving! Dogs, follow Dogface Fenn!']],
     },
     pleas: ['Good dog. Nice dog. Please be a nice dog.'],
     after: [
@@ -512,16 +512,16 @@ export const STORIES = {
       { tone: 'thread', gesture: 'point', leave: 'walk', lines: [
         'The address on this parcel does not exist. I checked three times.',
         'It was a trap. Someone wanted a courier out here. Why?',
-      ], lead: { kind: 'grab', relay: 'Kwame\'s fake address. Corrigan\'s couriers have a woman by a van',
-        close: 'Kwame was right about the address. The van crew are done.' } },
+      ], lead: { kind: 'grab', relay: 'Marcus\'s fake address. Frankie Red\'s couriers have a woman by a van',
+        close: 'Marcus was right about the address. The van crew are done.' } },
     ],
-    failed: { relay: 'Kwame climbed out on his own. The parcel did not make it.' },
+    failed: { relay: 'Marcus climbed out on his own. The parcel did not make it.' },
   },
 
   cinders: {
-    crew: { name: 'The Matchmen', lead: 'Sorrel', member: 'Matchman',
+    crew: { name: 'The Matchmen', lead: 'Lucy Sparks', member: 'Matchman',
       look: { melee: [[19, 0], [9, 0]] } },
-    victim: { name: 'Tomasz', design: 23 },
+    victim: { name: 'Tommy', design: 23 },
     place: 'warehouse',
     scene: 'cans',
     relay: [
@@ -531,7 +531,7 @@ export const STORIES = {
     chatter: [[
       ['lead', 'Building is empty. Paperwork says so.'],
       ['victim', 'I am not paperwork! I am the watchman! And there is a cat!'],
-      ['crew', 'Sorrel, nobody said anything about a cat.'],
+      ['crew', 'Lucy Sparks, nobody said anything about a cat.'],
     ], [
       ['crew', 'Which door do we start at? Front or back?'],
       ['lead', 'All of them. Then we were never here.'],
@@ -540,9 +540,9 @@ export const STORIES = {
     barks: {
       notice: [['lead', 'Light it! Light it now!'], 'Burn the lot!'],
       fight: ['Keep him back from the cans!', 'Somebody find a match!', ['lead', 'Keep him away from the doors!'],
-        'Who has the lighter? Who had it last?', ['crew', 'Sorrel, the cans are leaking on my shoes!'],
+        'Who has the lighter? Who had it last?', ['crew', 'Lucy Sparks, the cans are leaking on my shoes!'],
         'Hold him! I will get the matches!'],
-      losing: ['We are going to burn ourselves at this rate!', ['crew', 'Sorrel, call it!']],
+      losing: ['We are going to burn ourselves at this rate!', ['crew', 'Lucy Sparks, call it!']],
       down: ['I smell like petrol. I smell like petrol.', 'Not the eyebrows again.', 'Put me out. Am I on fire?'],
       flee: ['Smoke! Run!', 'I am not burning for this!'],
     },
@@ -561,11 +561,11 @@ export const STORIES = {
         'I am going to go and wake everyone up. Tell them what nearly happened.',
       ] },
     ],
-    failed: { relay: 'The fire crew got Tomasz out. The building is gone.' },
+    failed: { relay: 'The fire crew got Tommy out. The building is gone.' },
   },
 
   menace: {
-    crew: { name: 'The Collector\'s men', lead: 'Brannock', member: 'Debt man',
+    crew: { name: 'The Collector\'s men', lead: 'Brick Brannock', member: 'Debt man',
       look: { melee: [[24, 3], [11, 2]], heavy: [[23, 2]] } },
     victim: { name: 'Mrs. Nguyen', design: 1 },
     place: 'laundrette',
@@ -585,18 +585,18 @@ export const STORIES = {
     ]],
     barks: {
       notice: [['lead', 'Little bird. I collect those too.'], ['lead', 'You owe me a fight now.']],
-      fight: [['lead', 'Hold him for me!'], ['crew', 'Brannock is coming through!'], ['lead', 'Pin his arms! I will do the rest!'],
-        ['crew', 'Make room for Brannock!'], 'Get his arms! Get his legs! Get something!',
+      fight: [['lead', 'Hold him for me!'], ['crew', 'Brick Brannock is coming through!'], ['lead', 'Pin his arms! I will do the rest!'],
+        ['crew', 'Make room for Brick Brannock!'], 'Get his arms! Get his legs! Get something!',
         ['lead', 'Bring him here. I want a word.']],
       losing: [['lead', 'He is still standing? Hit him harder!'], ['crew', 'Boss, he is not going down!']],
-      down: [['lead', 'I will... collect... later.'], 'Somebody write this down.', ['crew', 'Brannock, I quit.']],
+      down: [['lead', 'I will... collect... later.'], 'Somebody write this down.', ['crew', 'Brick Brannock, I quit.']],
       flee: [['lead', 'This is not over, bird. Everybody owes.'], ['crew', 'Run! He is not human!']],
     },
     pleas: ['My children are in the back!', 'Please, the machines are all we have!'],
     after: [
       { tone: 'fierce', gesture: 'point', leave: 'stay', lines: [
         'He lent my husband money. Then more money for the money.',
-        'Tell the street the leash is off. Nobody pays Brannock now.',
+        'Tell the street the leash is off. Nobody pays Brick Brannock now.',
       ] },
       { tone: 'warm', gesture: 'bow', leave: 'stay', lines: [
         'Free laundry. For life. Bring the suit, I can get anything out.',
@@ -607,11 +607,11 @@ export const STORIES = {
         'I will open tomorrow. On time. That is the answer to him.',
       ] },
     ],
-    failed: { relay: 'Brannock left with the takings. The Nguyens are all safe.' },
+    failed: { relay: 'Brick Brannock left with the takings. The Nguyens are all safe.' },
   },
 
   crash: {
-    victim: { name: 'Delphine', design: 17 },
+    victim: { name: 'Daisy', design: 17 },
     place: 'crash',
     scene: 'trapped',
     relay: [
@@ -685,7 +685,7 @@ export const STORIES = {
   // A nurse at the night bus stop, boxed in on the bench.
   busstop: {
     kind: 'mugging',
-    crew: { name: 'Lou\'s lot', lead: 'Lou', member: 'Hendry',
+    crew: { name: 'Loudmouth Lou’s lot', lead: 'Loudmouth Lou', member: 'Hendry',
       look: { melee: [[22, 1], [8, 0]] } },
     victim: { name: 'Bea', design: 5 },
     place: 'bus stop',
@@ -724,8 +724,8 @@ export const STORIES = {
       { tone: 'thread', gesture: 'point', leave: 'walk', lines: [
         'The tall one. I put a cast on that arm last month. He said a dog did it.',
         'Dogs, he said. A man with dogs, paid to scare couriers off a street.',
-      ], lead: { kind: 'pack', relay: 'Bea\'s tip. Fenn\'s dogs have a courier cornered',
-        close: 'Fenn\'s dogs are off the street. Bea says the cast comes off Thursday.' } },
+      ], lead: { kind: 'pack', relay: 'Bea\'s tip. Dogface Fenn\'s dogs have a courier cornered',
+        close: 'Dogface Fenn\'s dogs are off the street. Bea says the cast comes off Thursday.' } },
     ],
     failed: { relay: 'They took Bea\'s phone and ran. She caught her bus home, shaking.' },
   },
@@ -733,7 +733,7 @@ export const STORIES = {
   // An old chess teacher at a cash machine, made to empty his pension.
   cashpoint: {
     kind: 'mugging',
-    crew: { name: 'The Receipts', lead: 'Tibbs', member: 'Receipt',
+    crew: { name: 'The Receipts', lead: 'Tibbs the Ticket', member: 'Receipt',
       look: { melee: [[9, 2], [25, 3]] } },
     victim: { name: 'Mr. Petrov', design: 28 },
     place: 'cash machine',
@@ -745,18 +745,18 @@ export const STORIES = {
     chatter: [[
       ['lead', 'Max it out, grandad. And print the receipt. I keep the receipts.'],
       ['victim', 'This is my pension. I teach chess in the park. That is all I do.'],
-      ['crew', 'Tibbs, why do we keep the receipts? Honestly, why?'],
+      ['crew', 'Tibbs the Ticket, why do we keep the receipts? Honestly, why?'],
     ], [
-      ['crew', 'It says insufficient funds, Tibbs. What does that mean?'],
+      ['crew', 'It says insufficient funds, Tibbs the Ticket. What does that mean?'],
       ['lead', 'It means try the other card. Everybody has another card.'],
       ['victim', 'I have one card. I have had it since nineteen eighty-two.'],
     ]],
     barks: {
       notice: [['lead', 'Cancel the transaction! Cancel it!'], 'Machine is closed, bird!'],
-      fight: ['Keep him off the machine!', ['crew', 'Tibbs, the receipts are blowing away!'],
+      fight: ['Keep him off the machine!', ['crew', 'Tibbs the Ticket, the receipts are blowing away!'],
         'Get round him!', 'Hit him! Hit him and keep the receipt!'],
-      losing: [['crew', 'Tibbs, I am filing this one under losses.'], 'Out of service! We are out of service!'],
-      down: ['Please take your card.', 'Transaction declined.', ['crew', 'Tibbs, keep my receipt.']],
+      losing: [['crew', 'Tibbs the Ticket, I am filing this one under losses.'], 'Out of service! We are out of service!'],
+      down: ['Please take your card.', 'Transaction declined.', ['crew', 'Tibbs the Ticket, keep my receipt.']],
       flee: ['Cash only! I am leaving!', ['crew', 'Somebody else can do the paperwork!']],
     },
     pleas: ['That is my pension, please!', 'I cannot remember the number! I am trying!'],
@@ -771,8 +771,8 @@ export const STORIES = {
       ] },
       { tone: 'thread', gesture: 'point', leave: 'phone', lines: [
         'The small one had a corner shop\'s receipt. Three streets down. Tonight\'s date.',
-        'He said Mags was doing that one tonight. Who names a child Mags?',
-      ], lead: { kind: 'robbery', relay: 'Mr. Petrov\'s receipt. The Overtime Crew are robbing a corner shop',
+        'He said Big Maggie was doing that one tonight. Who names a child Big Maggie?',
+      ], lead: { kind: 'robbery', relay: 'Mr. Petrov\'s receipt. The Night Shift are robbing a corner shop',
         close: 'The corner shop is safe. Mr. Petrov has the receipt framed.' } },
     ],
     failed: { relay: 'They emptied Mr. Petrov\'s account and ran. The bank says it can stop it.' },
@@ -875,9 +875,9 @@ export const STORIES = {
   // A pensioner knocked down for her handbag, and the letters in it.
   handbag: {
     kind: 'snatch',
-    crew: { name: 'The Lightfoots', lead: 'Skip', member: 'Lightfoot',
+    crew: { name: 'The Lightfoots', lead: 'Skip Lightfoot', member: 'Lightfoot',
       look: { melee: [[24, 2], [19, 1]] } },
-    victim: { name: 'Dot', design: 20 },
+    victim: { name: 'Grandma Dot', design: 20 },
     place: 'handbag',
     scene: 'handbag',
     relay: [
@@ -887,18 +887,18 @@ export const STORIES = {
     chatter: [[
       ['lead', 'Lovely bag, nan. Very vintage. Very sellable.'],
       ['victim', 'There are letters in there! Fifty years of letters!'],
-      ['crew', 'Skip, it is just letters. And a lot of mints.'],
+      ['crew', 'Skip Lightfoot, it is just letters. And a lot of mints.'],
     ], [
-      ['crew', 'Skip, she is still holding the strap. She is strong, Skip.'],
+      ['crew', 'Skip Lightfoot, she is still holding the strap. She is strong, Skip Lightfoot.'],
       ['lead', 'She is about ninety. Pull harder.'],
       ['victim', 'I am eighty-four, you cheeky little toad!'],
     ]],
     barks: {
       notice: [['lead', 'Split! Split! Go!'], 'Bird! Leg it!'],
-      fight: ['Throw me the bag! Throw it!', 'Over the bins!', ['crew', 'Skip, she is chasing us too!'],
+      fight: ['Throw me the bag! Throw it!', 'Over the bins!', ['crew', 'Skip Lightfoot, she is chasing us too!'],
         'He is on the wall again!'],
-      losing: ['These mints are not worth it!', ['crew', 'Skip, drop the bag!']],
-      down: ['Have the mints. Have all the mints.', 'Beaten by a nan and a bird.', ['crew', 'Tell Skip I dropped it.']],
+      losing: ['These mints are not worth it!', ['crew', 'Skip Lightfoot, drop the bag!']],
+      down: ['Have the mints. Have all the mints.', 'Beaten by a nan and a bird.', ['crew', 'Tell Skip Lightfoot I dropped it.']],
       flee: ['Keep the letters! Keep them!', ['crew', 'I am going straight! I swear!']],
     },
     pleas: ['Those letters are from my Arthur!'],
@@ -914,10 +914,10 @@ export const STORIES = {
       { tone: 'thread', gesture: 'point', leave: 'walk', lines: [
         'The little one kept boasting. His cousins take cars. With children in them.',
         'Benny and Sol, he said. As if those were names to be proud of.',
-      ], lead: { kind: 'carjack', relay: 'Dot\'s tip. Benny and Sol are taking a car, a child in the back',
-        close: 'Benny and Sol are done. Dot has written to their mother.' } },
+      ], lead: { kind: 'carjack', relay: 'Grandma Dot\'s tip. Benny and Sol are taking a car, a child in the back',
+        close: 'Benny and Sol are done. Grandma Dot has written to their mother.' } },
     ],
-    failed: { relay: 'The Lightfoots got away with Dot\'s bag. She is offering a reward in mints.' },
+    failed: { relay: 'The Lightfoots got away with Grandma Dot\'s bag. She is offering a reward in mints.' },
   },
 
   // A taxi on its side, its fare long gone.
@@ -976,29 +976,29 @@ export const STORIES = {
   market: {
     kind: 'hostage',
     crew: COURIERS,
-    victim: { name: 'Ines Albu', design: 8 },
+    victim: { name: 'Inez Alvarez', design: 8 },
     place: 'old market',
     scene: 'held',
     relay: [
-      'Corrigan\'s couriers are holding Ines Albu at the old market',
+      'Frankie Red\'s couriers are holding Inez Alvarez at the old market',
       'The van is parked in the old market. Ines is still with them',
     ],
     chatter: [[
       ['lead', 'Nobody is coming, Miss Albu. Mr. Pell made sure of that.'],
       ['victim', 'Somebody already came once. He will come again.'],
-      ['crew', 'Corrigan, she has a point. He did come once.'],
+      ['crew', 'Frankie Red, she has a point. He did come once.'],
     ], [
-      ['crew', 'Why the market? It smells of fish, Corrigan.'],
+      ['crew', 'Why the market? It smells of fish, Frankie Red.'],
       ['lead', 'Because nobody looks twice at a van in a market.'],
       ['victim', 'They will look twice at you. I made sure of that.'],
     ]],
     barks: {
       notice: [['lead', 'Him again. Keep her in front of you.'], 'It is the same one! From the street!'],
       fight: ['Keep her between you and him!', 'Watch the stalls, he comes off the roofs!',
-        ['crew', 'Corrigan, get her to the van!'], 'Hold the van door!', ['crew', 'Corrigan, the fishmonger is throwing things!']],
-      losing: [['crew', 'Corrigan, twice is a pattern!'], 'Mr. Pell did not pay for this.'],
+        ['crew', 'Frankie Red, get her to the van!'], 'Hold the van door!', ['crew', 'Frankie Red, the fishmonger is throwing things!']],
+      losing: [['crew', 'Frankie Red, twice is a pattern!'], 'Mr. Pell did not pay for this.'],
       down: ['Not again. Not again.', 'I should have stayed a real courier.', ['crew', 'Tell Pell I was off sick.']],
-      flee: ['Leave the van! Leave all of it!', ['crew', 'Corrigan, I resign!']],
+      flee: ['Leave the van! Leave all of it!', ['crew', 'Frankie Red, I resign!']],
     },
     pleas: ['Let go! You are hurting my arm!', 'I am not getting back in that van!'],
     after: [
@@ -1010,7 +1010,7 @@ export const STORIES = {
         'In the van they talked about the lock-up. The crates go out tomorrow.',
         'If the crates go, my ledger is just numbers. Go tonight.',
       ], lead: { kind: 'standoff', story: 'lockup',
-        relay: 'Ines Albu\'s tip. Corrigan\'s couriers are moving crates from a lock-up',
+        relay: 'Inez Alvarez\'s tip. Frankie Red\'s couriers are moving crates from a lock-up',
         close: 'The crates stayed in the lock-up. Ines has her evidence.' } },
       { tone: 'fierce', gesture: 'shrug', leave: 'walk', lines: [
         'They kept saying Mr. Pell would be disappointed in me. In me!',
@@ -1024,31 +1024,31 @@ export const STORIES = {
   lockup: {
     kind: 'standoff',
     crew: COURIERS,
-    victim: { name: 'Dov', design: 4, unseen: true },
+    victim: { name: 'Danny', design: 4, unseen: true },
     place: 'lock-up',
     scene: 'guard',
     relay: [
       'Crew guarding a lock-up on the river road. Someone is shut inside',
-      'Corrigan\'s couriers at a lock-up. The night porter is locked in with the crates',
+      'Frankie Red\'s couriers at a lock-up. The night porter is locked in with the crates',
     ],
     chatter: [[
       ['lead', 'Trucks at six. Nobody opens this door before six.'],
-      ['Dov', 'I can hear you! I am the porter! I have a key to my own door!'],
-      ['crew', 'He keeps banging, Corrigan. It is getting on my nerves.'],
+      ['Danny', 'I can hear you! I am the porter! I have a key to my own door!'],
+      ['crew', 'He keeps banging, Frankie Red. It is getting on my nerves.'],
     ], [
-      ['crew', 'What is in the crates, Corrigan? Honestly.'],
+      ['crew', 'What is in the crates, Frankie Red? Honestly.'],
       ['lead', 'Paper. The kind that puts people away. So we guard it.'],
-      ['Dov', 'Paper does not need six men! Let me out!'],
+      ['Danny', 'Paper does not need six men! Let me out!'],
     ]],
     barks: {
       notice: [['lead', 'Him. Again. Nobody touch the door.'], 'Hold the door! Hold it!'],
-      fight: ['Keep him off the crates!', 'Somebody shut that porter up!', ['crew', 'Corrigan, where are the trucks?'],
+      fight: ['Keep him off the crates!', 'Somebody shut that porter up!', ['crew', 'Frankie Red, where are the trucks?'],
         'Back to the door! Back!', ['lead', 'Nobody opens it! Not even for him!']],
-      losing: [['crew', 'Corrigan, that is three times now!'], 'Pell is not paying enough for this.'],
+      losing: [['crew', 'Frankie Red, that is three times now!'], 'Pell is not paying enough for this.'],
       down: ['I am lying down near the crates.', 'Tell the trucks to go home.', ['crew', 'I knew this job was cursed.']],
-      flee: [['lead', 'Leave the paper! Run!'], ['crew', 'Corrigan has gone! Everybody go!']],
+      flee: [['lead', 'Leave the paper! Run!'], ['crew', 'Frankie Red has gone! Everybody go!']],
     },
-    pleas: [['Dov', 'Is someone out there? Open the door!'], ['Dov', 'I can hear fighting! Is it the good kind?']],
+    pleas: [['Danny', 'Is someone out there? Open the door!'], ['Danny', 'I can hear fighting! Is it the good kind?']],
     after: [
       { tone: 'comic', gesture: 'wave', leave: 'stay', lines: [
         'Thank you. I have been in there since lunch. With paper.',
@@ -1063,7 +1063,7 @@ export const STORIES = {
         'Somebody above him will want these back. Be careful, friend.',
       ] },
     ],
-    failed: { relay: 'The trucks took the crates. Dov let himself out with his own key. He is fine.' },
+    failed: { relay: 'The trucks took the crates. Danny let himself out with his own key. He is fine.' },
   },
 
   // Rae's tip: where the stolen cars go, and the man made to strip them.
@@ -1071,7 +1071,7 @@ export const STORIES = {
     kind: 'robbery',
     crew: { name: 'Fitch\'s spanners', lead: 'Fitch', member: 'Spanner',
       look: { melee: [[15, 2], [22, 3]], ranged: [[22, 0]] } },
-    victim: { name: 'Wynn', design: 9 },
+    victim: { name: 'Winnie', design: 9 },
     place: 'chop shop',
     scene: 'workshop',
     relay: [
@@ -1079,7 +1079,7 @@ export const STORIES = {
       'Stolen cars being stripped in a yard. One of the men is not there by choice',
     ],
     chatter: [[
-      ['lead', 'Wheels, seats, radio. Wynn, you are slowing down.'],
+      ['lead', 'Wheels, seats, radio. Winnie, you are slowing down.'],
       ['victim', 'I fix cars. I do not do this. Let me go home.'],
       ['crew', 'Fitch, this one has a car seat in the back. A little one.'],
     ], [
@@ -1110,7 +1110,7 @@ export const STORIES = {
         'I am calling my wife. She thinks I left her. I need to tell her I did not.',
       ] },
     ],
-    failed: { relay: 'Fitch\'s lot cleared out with the parts. Wynn slipped away in the dark.' },
+    failed: { relay: 'Fitch\'s lot cleared out with the parts. Winnie slipped away in the dark.' },
   },
 
   // Mo's sawn bolts: the man paid to make a building site unlucky.
@@ -1118,7 +1118,7 @@ export const STORIES = {
     kind: 'menace',
     crew: { name: 'Hask\'s wreckers', lead: 'Hask', member: 'Wrecker',
       look: { melee: [[19, 3], [16, 2]], heavy: [[23, 3]] } },
-    victim: { name: 'Ade', design: 0 },
+    victim: { name: 'Andre', design: 0 },
     place: 'site',
     scene: 'site',
     relay: [
@@ -1153,35 +1153,35 @@ export const STORIES = {
         'Come back when it is built. You can have the roof. Everyone wants the roof.',
       ] },
     ],
-    failed: { relay: 'Hask\'s wreckers left the scaffold half down. Ade got his men out first.' },
+    failed: { relay: 'Hask\'s wreckers left the scaffold half down. Andre got his men out first.' },
   },
 
-  // Lia's van plate: the Overtime Crew's yard by the canal.
+  // Gina's van plate: the Overtime Crew's yard by the canal.
   canalyard: {
     kind: 'standoff',
     crew: OVERTIME,
-    victim: { name: 'Hollis', design: 7 },
+    victim: { name: 'Holly', design: 7 },
     place: 'canal',
     scene: 'loading',
     relay: [
-      'The Overtime Crew are loading a van at a yard by the canal',
+      'The Night Shift are loading a van at a yard by the canal',
       'Crew loading crates by the canal. The lock-keeper is tied up there',
     ],
     chatter: [[
       ['lead', 'Ninety crates, ninety minutes. Who is on the clock?'],
-      ['crew', 'Mags, is this overtime? Tell me this is overtime.'],
+      ['crew', 'Big Maggie, is this overtime? Tell me this is overtime.'],
       ['victim', 'You have tied a lock-keeper to a bollard. Boats will crash.'],
     ], [
-      ['crew', 'Why do we always get the heavy jobs, Mags?'],
+      ['crew', 'Why do we always get the heavy jobs, Big Maggie?'],
       ['lead', 'Because we are on time. Being on time is a curse.'],
       ['victim', 'You are not on time. The tide is. And it does not wait for vans.'],
     ]],
     barks: {
       notice: [['lead', 'Clock is stopped! Deal with him!'], ['lead', 'Him from the shop! Positions!']],
-      fight: ['Keep him off the van!', 'Protect the crates!', ['crew', 'Mags, we are behind schedule!'], 'Not near the water!',
-        ['crew', 'Mags, the lock gates are opening!']],
-      losing: [['crew', 'Mags, I want to renegotiate!'], 'This is double time at least.'],
-      down: ['Put me down as injured at work.', 'I am taking my statutory break.', ['crew', 'Tell Mags I tried.']],
+      fight: ['Keep him off the van!', 'Protect the crates!', ['crew', 'Big Maggie, we are behind schedule!'], 'Not near the water!',
+        ['crew', 'Big Maggie, the lock gates are opening!']],
+      losing: [['crew', 'Big Maggie, I want to renegotiate!'], 'This is double time at least.'],
+      down: ['Put me down as injured at work.', 'I am taking my statutory break.', ['crew', 'Tell Big Maggie I tried.']],
       flee: ['Clocking off! For good this time!', ['crew', 'Leave the crates! Leave the van!']],
     },
     pleas: ['Untie me! Somebody untie me!', 'Mind the lock gates!'],
@@ -1192,21 +1192,21 @@ export const STORIES = {
       ] },
       { tone: 'grim', gesture: 'point', leave: 'walk', lines: [
         'Those crates came off a boat with no name. I log every boat. Not that one.',
-        'Lia\'s video and my log go to the police together. Between us we have them.',
+        'Gina\'s video and my log go to the police together. Between us we have them.',
       ] },
       { tone: 'warm', gesture: 'heart', leave: 'walk', lines: [
-        'Teodor from the corner shop is my cousin. Small canal, small world.',
+        'Tony from the corner shop is my cousin. Small canal, small world.',
         'He will want to give you coffee. Not the good coffee. Anything else.',
       ] },
     ],
-    failed: { relay: 'The Overtime Crew got the van away. Hollis is untied and very cross about it.' },
+    failed: { relay: 'The Night Shift got the van away. Holly is untied and very cross about it.' },
   },
 
   // Number four on Rosa's list: a different stall, a different seller.
   flowerstall: {
     kind: 'racket',
     crew: TOLLMEN,
-    victim: { name: 'Pia', design: 21 },
+    victim: { name: 'Mia', design: 21 },
     place: 'flower stall',
     scene: 'stall',
     relay: [
@@ -1216,7 +1216,7 @@ export const STORIES = {
     chatter: [[
       ['lead', 'Madam, your roses are in breach. Section nine. Petals.'],
       ['victim', 'Rosa warned me you would come. She said to say no.'],
-      ['crew', 'Mr. Abernethy, she said no. Is no on the form?'],
+      ['crew', 'Mr. Penny, she said no. Is no on the form?'],
     ], [
       ['crew', 'Can we take a bunch for my mum? As a fee?'],
       ['lead', 'Not now, Gareth. We are being professional.'],
@@ -1224,9 +1224,9 @@ export const STORIES = {
     ]],
     barks: {
       notice: [['lead', 'You again! You are not licensed!'], 'Stamp him! Somebody stamp him!'],
-      fight: ['Clipboards up!', 'Mind the tulips!', ['crew', 'Mr. Abernethy, he is in the lilies!'],
+      fight: ['Clipboards up!', 'Mind the tulips!', ['crew', 'Mr. Penny, he is in the lilies!'],
         ['lead', 'You are in breach! Of everything!'], 'Not in the roses! Get him out of the roses!'],
-      losing: ['This is a breach of procedure.', ['crew', 'Mr. Abernethy, I want a transfer!']],
+      losing: ['This is a breach of procedure.', ['crew', 'Mr. Penny, I want a transfer!']],
       down: ['I am lying in the daffodils.', 'Put it in writing. Later.', ['crew', 'Tell my mum the flowers were for her.']],
       flee: ['The list is cancelled! Cancelled!', ['crew', 'Office closed! Running!']],
     },
@@ -1245,7 +1245,7 @@ export const STORIES = {
         'And when it flowers I will send it to him. With a form to sign.',
       ] },
     ],
-    failed: { relay: 'The Tollmen took their fee from Pia. Rosa is already on her way over.' },
+    failed: { relay: 'The Tollmen took their fee from Mia. Rosa is already on her way over.' },
   },
 }
 

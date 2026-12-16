@@ -4,7 +4,7 @@
 // from the street incidents cleared here.
 import { outfits, outfit, dusk } from '../player/wardrobe.js'
 import { webs, web, plain } from './fiber/webs.js'
-import { people, person, rook } from '../player/people/index.js'
+import { people, person, kai } from '../player/people/index.js'
 
 export const closetKey = 'swing-character'
 // Street incidents cleared for the second unlock. The ids stay as they were
@@ -56,20 +56,21 @@ export function closet({store = browser, cleared = ()=>0} = {}) {
   try { count = cleared() } catch { /* No record to read. */ }
   for (const w of earned(count)) won.add(w)
   let line = web(saved.rope) || plain, dyed = !!saved.rope
-  let who = person(saved.person) || rook
+  // Kai in Dusk is who a new browser plays.
+  let who = person(saved.person) || kai
   // Each person has an outfit of their own, worn until the player picks one;
   // a picked outfit then stays on whoever plays.
   const own = p => { const set = outfit(p.outfit); return set && open(set,won) ? set : dusk }
   let worn = outfit(saved.outfit)
   let picked = !!worn && open(worn,won)
   if (!picked) worn = own(who)
-  // Rook is not written down, so a record from before people stays the same;
-  // nor is an outfit or a rope color nobody picked.
+  // Kai, the first player, is not written down; nor is an outfit or a rope
+  // color nobody picked.
   const keep = () => {
     const record = {won:[...won]}
     if (picked) record.outfit = worn.id
     if (dyed) record.rope = line.id
-    if (who !== rook) record.person = who.id
+    if (who !== kai) record.person = who.id
     try { store.set(closetKey,JSON.stringify(record)) } catch { /* This page only. */ }
   }
   // Write back only what this browser has learnt since: no key for a player

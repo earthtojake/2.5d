@@ -89,6 +89,32 @@ const style = `
 .ink-street .caption.victim b{color:var(--guide)}
 .ink-street .caption.other b{color:var(--paper)}
 
+.ink-street .walkie{position:absolute;left:clamp(12px,2.4vw,28px);bottom:clamp(96px,20vh,190px);display:flex;gap:10px;
+  align-items:stretch;max-width:min(380px,74vw);padding:9px 13px 10px 10px;transform:translateX(-14px);opacity:0;
+  transition:transform .18s ease-out,opacity .18s}
+.ink-street .walkie.on{transform:none;opacity:1}
+.ink-street .walkie .set{position:relative;flex:none;width:26px;border-radius:5px 5px 7px 7px;margin-top:12px;
+  background:linear-gradient(#2a2440,#16131f);border:2px solid var(--paper)}
+.ink-street .walkie .set::before{content:'';position:absolute;left:4px;top:-14px;width:4px;height:13px;border-radius:2px;background:var(--paper)}
+.ink-street .walkie .set i{position:absolute;right:4px;top:5px;width:6px;height:6px;border-radius:50%;background:#5a2230}
+.ink-street .walkie.talk .set i{background:var(--alert);box-shadow:0 0 8px var(--alert)}
+.ink-street .walkie .set b{position:absolute;left:4px;right:4px;bottom:5px;height:14px;
+  background:repeating-linear-gradient(#ffedcf66 0 2px,transparent 2px 4px)}
+.ink-street .walkie .head{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.ink-street .walkie .head b{color:var(--sun)}
+.ink-street .walkie .head .ch{color:var(--paper);opacity:.6}
+.ink-street .walkie .bars{display:flex;align-items:flex-end;gap:2px;height:11px;margin-left:auto}
+.ink-street .walkie .bars i{width:3px;background:var(--paper);opacity:.85}
+.ink-street .walkie .bars i:nth-child(1){height:4px}.ink-street .walkie .bars i:nth-child(2){height:6px}
+.ink-street .walkie .bars i:nth-child(3){height:8px}.ink-street .walkie .bars i:nth-child(4){height:11px;opacity:.3}
+.ink-street .walkie .wave{display:flex;align-items:center;gap:2px;height:12px;margin:5px 0 4px}
+.ink-street .walkie .wave i{width:3px;height:3px;border-radius:2px;background:var(--sun);opacity:.7}
+.ink-street .walkie.talk .wave i{animation:walkie-wave .42s ease-in-out infinite alternate}
+.ink-street .walkie .text{font-size:15px;line-height:19px;text-align:left}
+.ink-street .walkie .text::after{content:'▍';opacity:.5}
+.ink-street .walkie.done .text::after{content:''}
+@keyframes walkie-wave{from{height:3px}to{height:12px}}
+@media (prefers-reduced-motion:reduce){.ink-street .walkie.talk .wave i{animation:none;height:7px}}
 .ink-street .marks{position:absolute;inset:0}
 .ink-street .mark{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
 .ink-street .mark i{position:absolute;left:-13px;top:-13px;width:26px;height:26px}
@@ -146,7 +172,10 @@ export function streetHud(life) {
     <div class="combo show"><div class="move display"></div><div class="count"></div><div class="decay"><i></i></div></div>
     <div class="toast show"></div>
     <div class="end plate show"><div class="head">Street clear</div><div class="line count"></div><div class="line bonus"></div></div>
-    <div class="caption plate show"></div>`
+    <div class="caption plate show"></div>
+    <div class="walkie plate"><div class="set"><i></i><b></b></div><div class="body">
+      <div class="head"><span class="ch">Ch 07</span><b>Relay</b><span class="bars"><i></i><i></i><i></i><i></i></span></div>
+      <div class="wave">${'<i></i>'.repeat(14)}</div><div class="text"></div></div></div>`
   document.body.append(root)
   const get = s => root.querySelector(s)
   const vitals = get('.vitals'), health = get('.health i'), healthBar = get('.health')
@@ -154,6 +183,9 @@ export function streetHud(life) {
   const objective = get('.objective'), title = get('.objective .title'), goal = get('.objective .goal')
   const combo = get('.combo'), move = get('.combo .move'), count = get('.combo .count'), decay = get('.combo .decay i')
   const toast = get('.toast'), end = get('.end'), caption = get('.caption'), marks = get('.marks')
+  const walkie = get('.walkie'), walkieText = get('.walkie .text'), waves = [...root.querySelectorAll('.walkie .wave i')]
+  // Relay's calls, typed out as they come over the radio.
+  let radio = null
   webs.innerHTML = '<b></b>'.repeat(WEB.shots)
   const chips = [...webs.children]
 
@@ -293,7 +325,7 @@ export function streetHud(life) {
       // A rescue: get to them, then hold Grip until they are out.
       const r = life.rescue, need = i.kind.rescue.hold
       const left = Math.max(0, Math.ceil(r.left))
-      const what = r.near ? `Hold Web (L / Y) · ${Math.round(100*Math.min(1, r.held/need))}%` : 'Get to them'
+      const what = r.near ? (r.held > 0 ? `Pulling them free · ${Math.round(100*Math.min(1, r.held/need))}%` : 'Hold L (pad Y) to web them free') : 'Get to them'
       set('i', 'rescue|'+what+'|'+left, () => {
         title.replaceChildren(Object.assign(document.createElement('b'), { textContent: '!' }), i.kind.scanner)
         goal.classList.remove('bonus')
@@ -329,7 +361,20 @@ export function streetHud(life) {
     const live = t < messageUntil
     shown(end, live && last.end)
     shown(toast, live && !last.end)
-    if (captions.length && t >= captionNext) {
+    if (radio) {
+      const k = Math.min(radio.text.length, Math.floor((t-radio.t0)*34))
+      if (k !== radio.shown) { radio.shown = k; walkieText.textContent = radio.text.slice(0, k) }
+      const talking = t < radio.t0+radio.text.length/14
+      walkie.className = 'walkie plate'+(t < radio.until ? ' on' : '')+(talking ? ' talk' : '')+(k >= radio.text.length ? ' done' : '')
+      waves.forEach((w, i) => { w.style.animationDelay = ((i*37)%11)*-.04+'s' })
+      if (t >= radio.until) radio = null
+    }
+    if (captions.length && t >= captionNext && captions[0].voice === 'radio') {
+      const c = captions.shift()
+      const hold = Math.min(7, Math.max(3, 1.8+c.text.length*.06))
+      radio = { text: c.text, t0: t, until: t+hold, shown: -1 }
+      captionNext = t+.6
+    } else if (captions.length && t >= captionNext) {
       const c = captions.shift()
       caption.className = 'caption plate show on '+(c.voice ?? '')
       caption.replaceChildren(Object.assign(document.createElement('b'), { textContent: c.name }), c.text)
@@ -350,11 +395,11 @@ export function streetHud(life) {
 
   function heard(news, t) {
     if (news.type === 'line') {
-      line(names[news.who] ?? news.who, news.text, '')
+      line(names[news.who] ?? news.who, news.text, news.who === 'relay' ? 'radio' : '')
     } else if (news.type === 'say') {
       line(news.name, news.text, news.voice)
     } else if (news.type === 'relay') {
-      line(names.relay, news.text, '')
+      line(names.relay, news.text, 'radio')
     } else if (news.type === 'cleared') {
       queue.push({ type: 'cleared', head: news.head, bonus: news.bonus ? news.bonusText : '', count: life.cleared })
     } else if (news.text && news.type !== 'scanner') {

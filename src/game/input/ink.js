@@ -25,9 +25,9 @@ const marks = {
 export const credit = '<small class="credit">'+
   '<a href="https://x.com/haashirmd" target="_blank" rel="noopener">Swingverse Stories by @haashirmd</a>'+
   '<span class="dot" aria-hidden="true">·</span>'+
-  '<a href="https://github.com/earthtojake/swingverse" target="_blank" rel="noopener">Based on swingverse by @earthtojake</a>'+
+  '<a href="https://github.com/haze007/swingverse-stories" target="_blank" rel="noopener">Code on GitHub</a>'+
   '<span class="dot" aria-hidden="true">·</span>'+
-  '<a href="https://github.com/haze007/swingverse-stories" target="_blank" rel="noopener">Code on GitHub</a></small>'
+  '<a href="https://github.com/earthtojake/swingverse" target="_blank" rel="noopener">Based on swingverse by @earthtojake</a></small>'
 
 export const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24">'+marks[name]+'</svg>'
 

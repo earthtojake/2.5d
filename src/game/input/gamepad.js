@@ -120,7 +120,6 @@ export function gamepad(on, state, held, ui, invoke) {
     pad.run = !!(bits & LT)
     held.grip.set('pad',bits & RT)
     held.jump.set('pad',bits & A)
-    held.dive.set('pad',bits & B)
     // In a fight: X strikes, B evades (the game keeps a grounded evade
     // from also diving), Y webs, D-pad up spends Focus.
     held.attack?.set('pad',bits & X)

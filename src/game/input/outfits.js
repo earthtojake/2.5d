@@ -74,6 +74,8 @@ export function outfitPanel({wardrobe}) {
   const lines = node.querySelector('.webs'), cast = node.querySelector('.people')
   lines.innerHTML = webMarkup(wardrobe.webs,wardrobe.web.id)
   cast.innerHTML = personMarkup(wardrobe.people,wardrobe.person.id)
+  // One person to play: no choice to offer, only what they wear.
+  if (wardrobe.people.length < 2) { cast.hidden = true; node.querySelector('#person-head').hidden = true }
   const backButton = node.querySelector('.back')
   let drawn = '', back = () => {}
 

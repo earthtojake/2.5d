@@ -1,6 +1,7 @@
 import { createScene, durations, lengths, starts, song } from './sound/scene.js'
 import { SCORE, tune, following, onAir, duck, DUCK, crackle, remembered, remember } from './sound/radio.js'
 import { stations } from './sound/stations.js'
+import { createMoods, MOODS } from './sound/moods.js'
 
 async function decode(ctx,url,seconds) {
   const response = await fetch(url)
@@ -51,7 +52,10 @@ export function createSound() {
   // whoever wants to know (the radio card) hears about the change.
   let fromTop = null, changed = null
   const songs = new Map(), meter = new Float32Array(1024)
-  const scoreLevel = () => +(on.music && dial === SCORE)
+  // With the recorded moods (moods.js) the score is theirs; the old
+  // generated score stays silent under them.
+  let moods = null
+  const scoreLevel = () => +(on.music && dial === SCORE && !MOODS.roam)
   function stop() {
     if (!audible) return
     audible = false
@@ -61,6 +65,7 @@ export function createSound() {
     playing.clear()
     song_?.source.stop(end)
     song_ = null
+    moods?.stop()
     const fading = master
     setTimeout(()=>fading.disconnect(),130)
   }
@@ -187,11 +192,13 @@ export function createSound() {
       listen.fftSize = meter.length
       mix.effects.level.connect(listen)
       audible = true
+      if (MOODS.roam) { moods ??= createMoods(ctx); moods.connect(bed) }
     }
     last = state.t
     generation++
     cue(state,submit)
     radio(state,now)
+    moods?.update(state, on.music && dial === SCORE)
     for (const [id,voice] of playing) {
       if (voice.tick!==generation) {
         if (voice.source.loop) voice.source.stop()
@@ -259,7 +266,11 @@ export function createSound() {
   }
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) stop() })
   return { start, toggle, set, effect, update, get enabled(){return enabled},
+    // The live context and the master, for sounds made in the moment.
+    get audio(){ return enabled && ctx && master && on.effects ? {ctx, out: master} : null },
     get on(){return on.effects},
+    // Hold the score on a mood (an interior's Calm), or null to let it follow play.
+    mood(name){ moods?.hold(name) },
     radio: { stations, get station(){return dial}, next:()=>turn(1), back:()=>turn(-1),
       set onChange(f){changed=f} } }
 }

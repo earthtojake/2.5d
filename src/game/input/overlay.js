@@ -17,7 +17,6 @@ function markup(options) {
           <span>${key('Shift')} Sprint</span>
           <span>${key('E')} Hold to swing</span>
           <span>${key('Space')} Jump</span>
-          <span>${key('Q')} Dive</span>
           <span class="roomy">${key('F')} Face target</span>
           <span class="menu-key">${key('Esc')} Menu</span>
         </div>
@@ -45,7 +44,7 @@ function markup(options) {
       </div>
       <div class="pad">
         <div class="stick" aria-hidden="true">${ring}<i></i></div>
-        ${touch('jump','Jump')}${touch('dive','Dive')}${touch('grip','Hold and drag to swing')}
+        ${touch('jump','Jump')}${touch('grip','Hold and drag to swing')}
       </div>
       <button class="pause" type="button" data-do="togglePause" aria-label="Pause"
               aria-keyshortcuts="P Escape" aria-haspopup="dialog">${ring}${icon('pause')}</button>

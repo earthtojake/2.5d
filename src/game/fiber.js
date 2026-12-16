@@ -181,12 +181,16 @@ export function createFiber(ctx) {
     marks.reset()
     nib.flush()
   }
-  function step(t,dt,motor,player,camera) {
+  // `tether`, when set, is a point the right hand webs to on the ground: a
+  // rescue's pull on a wreck, with no swing line of its own.
+  const held=V()
+  function step(t,dt,motor,player,camera,tether=null) {
     const {action}=motor
     if(t===0) reset()
     if(dt<=0) return
+    if(tether) held.set(tether.x,tether.y,tether.z)
     for(let i=0;i<2;i++) {
-      const anchor=action.hand===(i?-1:1)?action.anchor:null
+      const anchor=action.hand===(i?-1:1)?action.anchor:!i&&tether&&!action.anchor?held:null
       reels[i].step(t,dt,player.wrists[i],anchor,action,motor.yaw??0,ctx.u,player.pace?.peak??0)
     }
     marks.step(t,dt,motor,player)

@@ -22,7 +22,14 @@ import {citySwitch} from './game/live.js'
 import {streetHud} from './game/street/hud.js'
 import {radioCard} from './sound/radio-card.js'
 import {bigMap} from './game/routes/bigmap.js'
-import {createRelay,line as relayLine,VOICES} from './game/street/relay.js'
+import {createRelay,line as relayLine} from './game/street/relay.js'
+import {createWalkie} from './sound/walkie.js'
+import {createVoices,has as recorded} from './sound/voice.js'
+import {cue,thanks} from './sound/cues.js'
+import {femme as storyFemme} from './game/street/story.js'
+import {settle,doorway} from './game/places.js'
+import {placesHud} from './game/places-hud.js'
+import {createInterior} from './game/interior.js'
 
 const canvas=document.getElementById('scene')
 const screen=document.getElementById('dawn')
@@ -108,18 +115,39 @@ function realtime(ctx,game,wardrobe){
   const {state}=game
   // The full city map (M, or View on a pad): the game holds still under it.
   let cityMap=null
+  // Places to walk into (game/places.js), found on the city's own blocks
+  // round where the hero starts, each with a sign over its door. Inside,
+  // the city waits and the room has its own loop (game/interior.js).
+  const placed=settle(game.roam.blocks,game.motor.position)
+  const signs=placesHud(placed)
+  let doorHeld=0,doorRest=0,lastInput=null
+  const inside=createInterior({renderer:ctx.renderer,read:dt=>({input:ui.read(),look:ui.look(dt)}),
+    tune:()=>sound.on?sound.radio.next():null,
+    onLeave:()=>{sound.mood(null);doorRest=1.5;doorHeld=0;document.body.classList.remove('indoors');prev=performance.now();refresh=true}})
+  // A handle for checking places by hand: ?debug in the address.
+  if(__CAPTURE__||params.has("debug"))globalThis.places={placed,inside,game}
   // Relay, the dispatcher's voice (game/street/relay.js), on its own switch.
   const relay=createRelay()
+  // Relay's calls come in over a walkie-talkie: squelch, hiss and a roger beep.
+  const walkie=createWalkie(()=>sound.audio)
+  relay.radio=walkie
+  // The recorded voices (art/voice): Relay over the walkie-talkie, Kai,
+  // the crews and the people saved. Browser speech only where none fits.
+  const voices=createVoices({audio:()=>sound.audio,walkie})
+  let swungFrom=null,joyAt=20
+  const voiced=()=>relay.on&&sound.on&&recorded('relay/hello')
+  voices.warm(['relay/hello','relay/copy','kai/land','kai/onit'])
   const actions={
     toggleRelay(){relay.toggle();sync()},
     sound,
     toggleMap(){
-      if(state.paused)return
-      cityMap??=bigMap({blocks:game.roam.blocks,water:game.roam.water,onToggle:()=>sync()})
+      if(state.paused||inside.open)return
+      cityMap??=bigMap({blocks:game.roam.blocks,water:game.roam.water,places:placed,onToggle:()=>sync()})
       cityMap.toggle(undefined,{run:{get zones(){return game.street.zones},motor:game.motor},hero:game.motor.position,routes:game.roam})
     },
     toggleNight(){state.night=!state.night;sync()},
     togglePause(){
+      if(inside.open){inside.leave();return}
       state.paused=!state.paused
       if(state.paused)stats?.idle()
       sync()
@@ -155,7 +183,8 @@ function realtime(ctx,game,wardrobe){
       return answer
     },
     // Only the people whose models were packed with this build.
-    people:wardrobe.people.filter(p=>!p.look||__PEOPLE__[p.id]),
+    // Kai is the one hero; the panel changes only what Kai wears.
+    people:wardrobe.people.filter(p=>p.id==='kai'),
     get person(){return wardrobe.person},
     // Rook changes at once; anyone else once their model has arrived.
     async cast(id){
@@ -202,13 +231,25 @@ function realtime(ctx,game,wardrobe){
       // Relay reads out new trouble, a runner and a call gone cold. Its
       // own word on a story is captioned whether or not it speaks.
       const said=relayLine(news,game.motor.position)
+      const line=voiced()?cue(news):null
+      if(line)voices.play(line.key,line)
       if(said&&relay.on){
-        relay.say(said,sound.on)
+        // A written line with no recording comes over the radio as text,
+        // with the squelch, rather than in a browser's voice beside real ones.
+        if(!line&&voiced()){walkie.open();setTimeout(()=>walkie.close(),900)}
+        else if(!line)relay.say(said,sound.on)
         if(news.type!=='relay')streetUi.heard({type:'line',who:'relay',text:said},game.t)
       }
-      // The people in a story are always captioned; with Relay on, voiced too.
-      if(news.type==='say')relay.say(news.text,sound.on,VOICES[news.voice]??VOICES.other)
+      // The people in a story are always captioned; voiced by a recording
+      // when one fits, else (with no recordings at all) by the browser.
+      if(news.type==='say'&&!line&&!voiced())relay.speak(news.text,sound.on,news.name,news.voice,news.femme)
+      if(news.type==='failed'&&/down/i.test(news.text)&&voiced())setTimeout(()=>voices.play('kai/down'),2600)
       if(news.type!=='cleared')continue
+      if(voiced()){
+        const story=game.street.scene?.story,who=story?.victim
+        setTimeout(()=>voices.play(Math.random()<.5?'kai/saved':'kai/saved2'),2400)
+        if(who&&!who.unseen)setTimeout(()=>voices.play(thanks(who.name,storyFemme(story,'victim')).key),5200)
+      }
       ui.rumble?.(.3,.6,90)
       for(const set of wardrobe.cleared(cleared()))
         streetUi.heard({type:'unlock',text:'New outfit · '+set.name},game.t)
@@ -244,7 +285,7 @@ function realtime(ctx,game,wardrobe){
     now=Math.max(now,prev)
     const elapsed=(now-prev)*.001
     prev=now
-    const still=state.paused||!!cityMap?.open
+    const still=state.paused||!!cityMap?.open||inside.open
     if((still||!elapsed)&&!refresh&&!resize)return
     if(!still)pending+=Math.min(elapsed,12*beat)
     // Rounded timestamps can alternate missed and double ticks at 60 Hz.
@@ -265,8 +306,17 @@ function realtime(ctx,game,wardrobe){
       if(!moved&&(input.x||input.y||input.jump||input.grip||input.dive)){
         moved=true
         report?.stage('input')
+        if(voiced())setTimeout(()=>voices.play('relay/hello',{radio:true}),2500)
       }
+      lastInput=input
       game.step(input,ui.look(beat))
+      // Now and then, letting go of a fast swing, Kai whoops.
+      const mode=game.motor.action.mode
+      if(swungFrom==='swing'&&mode==='air'&&game.t>joyAt&&voiced()){
+        const v=game.motor.velocity
+        if(Math.hypot(v.x,v.y,v.z)>24&&Math.random()<.35){joyAt=game.t+75;voices.play(Math.random()<.5?'kai/swing':'kai/swing2')}
+      }
+      swungFrom=mode
       ui.feel?.(game.motor.action)
       stats?.step(input,ui.device,game.motor.action,game.challengeOn,game.finished,beat,clock)
       pending-=beat
@@ -281,6 +331,20 @@ function realtime(ctx,game,wardrobe){
       lastStep=now
     }
     heard()
+    // Walking into a door takes you inside, unless a fight is on.
+    if(n&&lastInput&&!game.street.fight){
+      doorRest=Math.max(0,doorRest-n*beat)
+      const at=doorway(placed,game.motor.position,game.motor.action,doorRest?{}:lastInput,game.lens.yaw,doorHeld,n*beat)
+      doorHeld=at.held
+      if(at.place){
+        document.body.classList.add('indoors');inside.enter(at.place)
+        sound.mood('calm')
+        // Whoever keeps the place says hello.
+        const host={bank:'teller',diner:'lady',gym:'coach',arcade:'token',precinct:'sergeant',clinic:'nurse',museum:'guard',records:'ines'}[at.place.id]
+        if(host&&sound.on)setTimeout(()=>voices.play(host+'/hello'),700)
+        return
+      }
+    }
     if(!n&&!refresh&&!resize)return
     if(resize)fit()
     refresh=false
@@ -288,6 +352,7 @@ function realtime(ctx,game,wardrobe){
     const drawing=perf.now()
     game.render(n*beat,ui.hide)
     streetUi.update(game.t,game.motor.position,ui.hide||state.paused,ctx.camera)
+    signs.update(game.motor.position,ctx.camera,ui.hide||state.paused||!!cityMap?.open)
     switcher.show(!state.paused&&!ui.hide)
     frame.render=perf.now()-drawing
     if(n){
@@ -307,6 +372,8 @@ async function start(){
   // Who this browser plays, their outfit and rope color, read before loading:
   // anyone but Rook brings a model of their own.
   const wardrobe=closet({cleared:clears})
+  // Kai is the hero; a browser that played someone else before comes back as Kai.
+  if(wardrobe.person.id!=='kai')wardrobe.cast('kai')
   const joining=join(wardrobe.person)
   let downloaded=0,built=0,loadError
   const loading=load(n=>{
@@ -352,7 +419,7 @@ async function start(){
   progress(.87);await later()
   mark=perf.now()
   const first=await joining
-  if(!first&&wardrobe.person.look)wardrobe.cast('rook')
+  if(!first&&wardrobe.person.look)wardrobe.cast('rook') // Kai's model failed: Rook, who ships with the scene.
   const game=play(ctx,asset,first)
   // The outfit and rope color this browser chose, on before the first frame.
   game.actor.wear(wardrobe.worn)

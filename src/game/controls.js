@@ -9,7 +9,7 @@ const shortcuts = {
   Period:'radioNext', Comma:'radioBack'
 }
 const actions = {
-  KeyE:'grip', Space:'jump', KeyQ:'dive', ControlLeft:'dive', ControlRight:'dive',
+  KeyE:'grip', Space:'jump',
   // The fight, four keys under the right hand: Strike, Evade, Web and
   // Focus above them. Held, not tapped: the fight reads its own presses,
   // and a held Strike becomes a launcher.

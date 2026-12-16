@@ -114,7 +114,7 @@ test('barks are rationed: a gap between any two, a longer one for one voice, urg
     lead.push(c.say(s,'losing',100+i,i*10+5,true,true))
   }
   assert.ok(said.every(t=>t!=='I said quick. This is not quick.'))
-  assert.ok(lead.every(t=>t!=='Dace, this is not the plan!'))
+  assert.ok(lead.every(t=>t!=='Slick Vinnie, this is not the plan!'))
   // Each slot goes through its lines before it repeats one.
   const d=createBarks(2),round=[]
   for(let i=0;i<3;i++)round.push(d.say(s,'fight',i,i*20))
@@ -184,7 +184,7 @@ test('landing on a kidnapping: she is held in front of him, and breaks free when
   // The crew begin where the scene showed them, the lead shouting.
   const st=stage(STORIES.grab,fight.foes.map(f=>f.name),g.zone.spot,g.zone.face)
   assert.equal(g.news[0].type,'say')
-  assert.equal(g.news[0].name,'Corrigan')
+  assert.equal(g.news[0].name,'Frankie Red')
   assert.equal(g.news[0].voice,'crew')
   const holder=fight.foes[0]
   assert.equal(story.victim.state,'flee','free once he lost his grip: '+holder.state)
@@ -239,7 +239,7 @@ test('someone about to be hit from off screen: the victim shouts once a fight',(
   for(let i=0;i<120;i++)said.push(...story.tick(3+i*beat,beat,g.hero,fight))
   const warn=said.filter(n=>n.text===WARN)
   assert.equal(warn.length,1)
-  assert.equal(warn[0].name,'Mr. Oyelaran')
+  assert.equal(warn[0].name,'Mr. Lewis')
   assert.equal(warn[0].voice,'victim')
 })
 
@@ -281,7 +281,7 @@ test('lost a kidnapping while she is still held: Relay tracks the van, and it tu
   // Lost after she got away: no trail, a small mercy.
   const h=play('grab',{until:s=>s.victim.state==='flee'})
   const out2=h.story.failed(h.zone,h.t)
-  assert.match(out2[0].text,/Ines Albu got clear/)
+  assert.match(out2[0].text,/Inez Alvarez got clear/)
   after(h,STORY.follow+.1)
   assert.ok(!h.news.some(x=>x.type==='follow'))
 })
@@ -292,12 +292,12 @@ test('a rescue: the trapped person calls out, and once out says their piece',()=
   const zone={id:4,kind,spot:{x:0,y:0,z:0},state:'fighting'}
   const hero={x:0,y:0,z:2}
   const said=story.arrive(zone,null,hero,0)
-  assert.equal(said[0].name,'Delphine')
+  assert.equal(said[0].name,'Daisy')
   assert.equal(story.victim.state,'trapped')
   story.cleared(zone,hero,1)
   const news=[]
   for(let t=1;t<20;t+=beat)news.push(...story.tick(t,beat,hero,null))
-  assert.ok(news.filter(n=>n.type==='say'&&n.name==='Delphine').length>=2)
+  assert.ok(news.filter(n=>n.type==='say'&&n.name==='Daisy').length>=2)
 })
 
 test('on the street: the crew are overheard from close by before they notice, a line at a time',()=>{
@@ -461,7 +461,7 @@ test('a lead sends the hero into the story it promised, never back into the one 
   // The ones that used to land in the wrong story.
   const land=(from,pick)=>{const l=pick(STORIES[from]);return storyOf({kind:{id:l.kind},thread:{story:l.story}})}
   const thread=s=>s.after.find(e=>e.lead).lead
-  assert.equal(land('grab',s=>s.failed.follow).victim.name,'Ines Albu')
+  assert.equal(land('grab',s=>s.failed.follow).victim.name,'Inez Alvarez')
   assert.equal(land('grab',s=>s.failed.follow).crew,STORIES.grab.crew)
   assert.equal(land('carjack',thread).place,'chop shop')
   assert.equal(land('collapse',thread).place,'site')
@@ -485,12 +485,12 @@ test('a follow-up plays its own story: the call, the talk, the person, the endin
   for(let i=0;i<20*60;i++)for(const x of street.step(beat,by))heard.push(...story.heard(x))
   const said=heard.filter(n=>n.type==='say').map(n=>n.text)
   assert.deepEqual(said,chatterOf(STORIES.market,zone.id).map(l=>voiceOf(STORIES.market,l).text))
-  // In the fight: Ines held in front of Corrigan.
+  // In the fight: Ines held in front of Frankie Red.
   const fight=createFight({seed:4})
   fight.start(zone.kind.recipe,zone.spot,{spread:6})
   const out=story.arrive(zone,fight,{x:zone.spot.x,y:0,z:zone.spot.z+18},0)
-  assert.equal(out[0].name,'Corrigan')
-  assert.equal(story.victim.name,'Ines Albu')
+  assert.equal(out[0].name,'Frankie Red')
+  assert.equal(story.victim.name,'Inez Alvarez')
   assert.equal(story.victim.state,'held')
   assert.equal(story.scene.story,STORIES.market)
   // Won: her ending, then the thread closes.
@@ -621,7 +621,7 @@ test('the one with the victim stays in the picture through the fight and walks o
   const life={zones:[],get victim(){return story.victim},get scene(){return story.scene}}
   let t=1
   const during=[];draw(t,life,{x:0,z:18},during)
-  assert.equal(during.length,2,'Teodor and Lia')
+  assert.equal(during.length,2,'Tony and Gina')
   story.cleared(zone,{x:0,z:3},2)
   let walked=false,seen=0
   for(t=2;t<80;t+=beat){
@@ -785,7 +785,7 @@ test('the one saved says their piece face to face, and a hero long gone hears it
   let t=g.t
   for(let i=0;i<40*60;i++){t+=beat;g.hero.z+=15*beat;news.push(...g.story.tick(t,beat,g.hero,null))}
   assert.ok(!news.some(x=>x.type==='say'&&x.voice==='victim'),'no lines from far off')
-  const passed=news.find(x=>x.type==='relay'&&x.text.includes('Mr. Oyelaran'))
+  const passed=news.find(x=>x.type==='relay'&&x.text.includes('Mr. Lewis'))
   assert.ok(passed,'Relay passes it on: '+news.map(x=>x.text).join(' | '))
   assert.ok(news.some(x=>x.type==='follow'),'and the lead still comes in')
   assert.ok(!news.some(x=>x.type==='relay'&&RELAY.safe.includes(x.text)),'no sign-off over it')

@@ -7,7 +7,7 @@ import {outfits,outfit,dusk,slots,tailoring,dress,restain,garment,COAT,SHOE,CUFF
 import {closet,closetKey,earned,parse,goldClears,asks} from '../src/game/closet.js'
 
 import {webs,web,white,plain,swatch} from '../src/game/fiber/webs.js'
-import {people,person,rook} from '../src/player/people/index.js'
+import {people,person,rook,kai} from '../src/player/people/index.js'
 import {looks,lookOf} from '../src/game/look.js'
 
 // The panel imports its own style sheet, which Node does not read.
@@ -94,7 +94,7 @@ function storage(initial={}){
 }
 const goldSet=outfits.find(o=>o.unlock==='gold'),finishSet=outfits.find(o=>o.unlock==='finish')
 // What a new player wears: Rook's own outfit.
-const start=outfit(rook.outfit)
+const start=outfit(kai.outfit)
 const free=outfits.find(o=>!o.unlock&&o!==start)
 
 test('without a clear, the locked sets stay locked and say what they ask',()=>{
@@ -253,7 +253,7 @@ test('rope colors: white first, blue by default, each named, kept with the outfi
   assert.match(html,/data-web="gold" aria-pressed="true"/)
 })
 
-test('people: Rook first and by default, each named and kept with the outfit, never written for Rook',()=>{
+test('people: Rook first in the list, Kai by default, each named and kept, never written for Kai',()=>{
   assert.equal(people[0],rook)
   assert.equal(rook.id,'rook')
   assert.ok(!rook.look,'Rook comes with the scene, not a pack of their own')
@@ -266,17 +266,17 @@ test('people: Rook first and by default, each named and kept with the outfit, ne
   }
   const store=storage()
   const c=closet({store})
-  assert.equal(c.person,rook)
-  assert.equal(c.cast('rook'),rook)
+  assert.equal(c.person,kai)
+  assert.equal(c.cast('kai'),kai)
   assert.deepEqual(store.data,{})
   const other=people[1]
   assert.equal(c.cast(other.id),other)
   assert.equal(c.cast('nobody'),other)
   assert.equal(JSON.parse(store.data[closetKey]).person,other.id)
   assert.equal(closet({store}).person,other)
-  c.cast('rook')
+  c.cast('kai')
   assert.equal(JSON.parse(store.data[closetKey]).person,undefined)
-  assert.equal(closet({store:storage({[closetKey]:'{"person":"nobody"}'})}).person,rook)
+  assert.equal(closet({store:storage({[closetKey]:'{"person":"nobody"}'})}).person,kai)
   assert.deepEqual(parse('{"person":"'+other.id+'"}'),{outfit:null,rope:null,won:[],person:other.id})
   const html=personMarkup(people,other.id)
   assert.equal((html.match(/data-person=/g)||[]).length,people.length)
@@ -297,16 +297,16 @@ test('people: each wears their own outfit until the player picks one, then the p
   for(const p of people){
     assert.ok(outfit(p.outfit)&&!outfit(p.outfit).unlock,p.id+' wears an open outfit of their own')
   }
-  assert.equal(rook.outfit,'tide','a new player starts in Tide')
+  assert.equal(kai.outfit,'dusk','a new player starts as Kai in Dusk')
   const store=storage()
   const c=closet({store})
   assert.equal(c.worn,start)
-  const other=people.find(p=>p.outfit!==rook.outfit)
+  const other=people.find(p=>p.outfit!==kai.outfit)
   c.cast(other.id)
   assert.equal(c.worn,outfit(other.outfit))
   assert.equal(JSON.parse(store.data[closetKey]).outfit,undefined,'nothing picked, nothing written')
   assert.equal(closet({store}).worn,outfit(other.outfit))
-  c.cast('rook')
+  c.cast('kai')
   assert.equal(c.worn,start)
   // Picking the outfit a person already wears still counts as a pick.
   c.choose(start.id)

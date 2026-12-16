@@ -6,6 +6,12 @@ const ground = {s:null, y:STREET, vx:0, vz:0}
 const stride = s => s?.tag === 'parapet' ? .54 : s?.tag === 'pier' ? .41 :
   s?.tag === 'crane' ? .47 : s?.tag === 'skylight' || s?.tag === 'prop' ? .43 : STEP
 const pitched = s => s?.slope && (s.tag === 'building' || s.tag === 'skylight') && Math.abs(s.slope) <= 1.9
+// A narrow top (a rail, a branch, a pipe, a railing's cap) holds the hero
+// only with the body's centre over it: caught by the edge of the capsule it
+// is brushed past, not stood on. Treads made for walking keep the full width.
+const TREADS = new Set(['bridge','handrail','tread','step','stairs','stoop','threshold','paving','sidewalk','ground'])
+const NARROW = .36, PERCH = .06
+const narrow = s => !TREADS.has(s.tag) && Math.min(s.w, s.d) < NARROW
 
 export function body(geo,waterAt=null,leaving=null) {
   const to = new Vector3(), from = new Vector3()
@@ -57,7 +63,7 @@ export function body(geo,waterAt=null,leaving=null) {
     for (const s of geo.query(x-r,z-r,x+r,z+r,near,y-drop,y)) {
       if (s.player === false) continue
       const h = floorHeight(s,x,z)
-      if (h > y || h < y-drop || (best && h <= best.y) || !geo.overlap(s,x,z,r)) continue
+      if (h > y || h < y-drop || (best && h <= best.y) || !geo.overlap(s,x,z,narrow(s) ? Math.min(r,PERCH) : r)) continue
       best = {s,y:h,vx:s.vx+s.omega*(z-s.z),vz:s.vz-s.omega*(x-s.x)}
     }
     return best
@@ -85,7 +91,9 @@ export function body(geo,waterAt=null,leaving=null) {
         if (up <= SKIN) continue
         const hit = geo.overlap(s,p.x,p.z,R)
         if (!hit || hit.depth <= SKIN) continue
-        if (up < hit.depth && up <= down) p.y += up
+        // Up onto a narrow top only from right over it; else off to the side.
+        const perch = !narrow(s) || geo.overlap(s,p.x,p.z,PERCH)
+        if (up < hit.depth && up <= down && perch) p.y += up
         else if (down < hit.depth) p.y -= down
         else {
           p.x += hit.nx*(hit.depth+SKIN)
@@ -209,6 +217,9 @@ export function body(geo,waterAt=null,leaving=null) {
         // A level vault can clear the bevel while crossing its outer box.
         if (s.slope && (to.y < from.y && !hit || to.y <= from.y && hit?.ny > 0)) hit = landing(s,from,to,hit)
         if (!hit || (first && hit.t >= first.t)) continue
+        // Coming down on a narrow top off its centre line: the body slips
+        // past it (separate() moves it clear to the side), not onto it.
+        if (hit.ny > 0 && narrow(s) && !geo.overlap(s,from.x+(to.x-from.x)*hit.t,from.z+(to.z-from.z)*hit.t,PERCH)) continue
         // Keep the base of a sawtooth on a floating-point tie with
         // an inclined pane or a higher strip on the same leading edge.
         if ((walking || floor) && first && s.tag === 'prop' && !shape.slope && shape.tag === 'prop' &&

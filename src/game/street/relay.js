@@ -33,9 +33,10 @@ export function line(news, hero) {
   return null
 }
 
-// How the people in a story sound when Relay voices them too: the crew
-// lower and quicker, the people saved a little higher, anyone else in
-// between. Never Relay's own voice, and never over Relay.
+import { sort, voiceFor } from './voices.js'
+
+// How the people in a story sound when voiced: each their own voice
+// (voices.js), never Relay's, and never over Relay.
 export const VOICES = {
   crew: { pitch: .7, rate: 1.14, volume: .75, polite: true },
   victim: { pitch: 1.18, rate: 1.02, volume: .8, polite: true },
@@ -45,24 +46,33 @@ export const VOICES = {
 export function createRelay() {
   let on = true
   try { on = localStorage.getItem(KEY) !== 'off' } catch {}
-  let voice = null
+  let voice = null, pool = { women: [], men: [], any: [] }
   const speech = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null
   function pick() {
     const all = speech?.getVoices?.() ?? []
     // A clear English voice; the browser's own default otherwise.
     voice = all.find(v => /en-GB/i.test(v.lang) && /female|serena|kate|libby|sonia|google uk/i.test(v.name)) ??
       all.find(v => /^en/i.test(v.lang) && v.localService) ?? all.find(v => /^en/i.test(v.lang)) ?? null
+    pool = sort(all)
   }
   pick()
   speech?.addEventListener?.('voiceschanged', pick)
 
   // `how` voices someone else in a story (VOICES): their own pitch and
   // pace, and polite, so they wait their turn rather than cut Relay off.
+  // Relay's own lines come over the radio: `radio` hears when one starts
+  // and ends, for the squelch and the roger beep.
+  let radio = null
   function say(text, sound = true, how = null) {
     if (!on || !sound || !speech || !text) return
     if (how?.polite && (speech.speaking || speech.pending)) return
     const u = new SpeechSynthesisUtterance(text)
-    if (voice) u.voice = voice
+    const own = how?.voice ?? voice
+    if (own) u.voice = own
+    if (!how && radio) {
+      u.onstart = () => radio.open()
+      u.onend = u.onerror = () => radio.close()
+    }
     u.rate = how?.rate ?? 1.06
     u.pitch = how?.pitch ?? .95
     u.volume = how?.volume ?? .9
@@ -73,6 +83,11 @@ export function createRelay() {
 
   return {
     say,
+    // A person in a story, in a voice of their own.
+    speak(text, sound, name, role, femme) {
+      say(text, sound, voiceFor(pool, name, role, femme, voice))
+    },
+    set radio(r) { radio = r },
     get on() { return on },
     toggle() {
       on = !on

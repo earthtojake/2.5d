@@ -457,8 +457,8 @@ async function visit(touch){
     // source beside it.
     assert.deepEqual(await page.locator('.credit a').evaluateAll(links=>links.map(a=>[a.href,a.target,a.rel,a.textContent])),
       [0].flatMap(()=>[['https://x.com/haashirmd','_blank','noopener','Swingverse Stories by @haashirmd'],
-        ['https://github.com/earthtojake/swingverse','_blank','noopener','Based on swingverse by @earthtojake'],
-        ['https://github.com/haze007/swingverse-stories','_blank','noopener','Code on GitHub']]))
+        ['https://github.com/haze007/swingverse-stories','_blank','noopener','Code on GitHub'],
+        ['https://github.com/earthtojake/swingverse','_blank','noopener','Based on swingverse by @earthtojake']]))
     assert.doesNotMatch(await page.locator('body').innerText(),/\bundefined\b|\bNaN\b/)
     await page.locator('.ink-controls.'+(touch?'touch':'keys')).waitFor()
     const script=assets.find(p=>p.endsWith('.js')&&front.includes(p))

@@ -1,6 +1,6 @@
 # Swingverse Stories
 
-By [@haashirmd](https://x.com/haashirmd). **Based on [swingverse](https://github.com/earthtojake/swingverse) by [@earthtojake](https://x.com/earthtojake)**, who built the city, the swinging, the painted look and almost everything else here. Swingverse Stories adds street stories on top: crimes and rescues with their own people, fights, wall crawling and a radio.
+By [@haashirmd](https://x.com/haashirmd) · [github.com/haze007/swingverse-stories](https://github.com/haze007/swingverse-stories). **Based on [swingverse](https://github.com/earthtojake/swingverse) by [@earthtojake](https://x.com/earthtojake)**, who built the city, the swinging, the painted look and almost everything else here. Swingverse Stories adds street stories on top: crimes and rescues with their own people, fights, wall crawling and a radio.
 
 **[Play Swingverse Stories in your browser](https://swing.swingverse.workers.dev/)** · [play the original swingverse](https://swingverse.app/)
 

@@ -16,6 +16,16 @@ export const WAYPOINT={reach:25}
 // On the floor (knocked down, or beaten) he lies there until the body is
 // getting up: no stick, no jump, no web, whatever is pressed. The street
 // may have let the fight go already (lost), so the body says, not it.
+// When the hero dives without being asked: in the air, not on a line or a
+// wall, already falling, well above the ground, and the player looking down
+// (camera pitch over ~25 degrees) while not jumping or swinging. Once in a
+// dive it holds until the view lifts or the ground comes close.
+export function dives(a,v,input,pitch,was=false){
+  if(a.mode!=='air'||a.anchor||a.wall||input.grip||input.jump||input.walk)return false
+  if(a.clearance<(was?14:30))return false
+  if((v?.y??0)>(was?2:-4))return false
+  return pitch>(was?.3:.45)
+}
 export const still=input=>({...input,x:0,y:0,jump:false,jumpDown:false,dive:false,
   grip:false,gripDown:false,gripUp:false,run:false,walk:false,whip:false,web:false})
 
@@ -42,12 +52,12 @@ export function play(ctx,asset,first){
   // Trouble on the street, fights and the odd call from a friend.
   const life=createStreetLife(ctx)
   streetFigures(ctx,life)
-  let steered=false,pushUntil=-Infinity,jolt=null
+  let steered=false,pushUntil=-Infinity,jolt=null,diving=false
   const contact=new Vector3()
   const shade=canyon(ctx.towers??ctx.shapes,ctx.canyon)
   const standoff=onSigns(ctx)
   const state={paused:false,paint:true,night:false,summit:false}
-  let frame=0,t=0,twilight=0,origin=0
+  let frame=0,t=0,twilight=0,origin=0,pulling=null
 
   function animate(first=false){
     const p=motor.position
@@ -64,7 +74,7 @@ export function play(ctx,asset,first){
     actor.update(t,first?0:beat,motor.runSpeed,first,motor.action)
     if(!first&&Math.abs(p.y)<3.1&&actor.feet.contact)
       ctx.footfall?.(actor.feet,Math.min(1.,.3+motor.runSpeed*.113),t)
-    fiber.step(t,first?0:beat,motor,actor,camera)
+    fiber.step(t,first?0:beat,motor,actor,camera,pulling)
   }
 
   function reset({position,heading,view,start=0,scoreTime=start}={}){
@@ -92,10 +102,20 @@ export function play(ctx,asset,first){
     // strike or dodge carries the hero the stick waits.
     const fighting=life.fight&&(motor.action.mode==='ground'||motor.action.mode==='land')
     if(fighting&&input.dodge)input={...input,dive:false}
+    // Dive has no button: falling free from height, off the line, with the
+    // view turned down at the street, the hero tucks into a dive on their own.
+    else if(!fighting)input={...input,dive:dives(motor.action,motor.velocity,input,lens.pitch,diving)}
+    diving=input.dive
     if(fighting&&steered)input={...input,x:0,y:0}
     if(actor.fight?.downed)input=still(input)
     motor.step(t,beat,input,lens.yaw,lens.pitch)
     const fought=life.step(t,beat,motor,input,{busy:false,playing,view:lens.yaw,camera:ctx.camera})
+    // Freeing someone: the hero faces them and webs the wreck, so the pull
+    // is seen, not only counted.
+    const r=life.rescue
+    const at=life.victim??r?.incident.spot
+    pulling=r?.near&&input.web&&at?{x:at.x,y:(at.y??motor.position.y)+.9,z:at.z}:null
+    if(pulling)motor.yaw=Math.atan2(pulling.x-motor.position.x,pulling.z-motor.position.z)
     // The arrow and the map lead to the player's waypoint while one is set,
     // else to the nearest street incident until you get there. A waypoint
     // reached is done with: it goes, and says so once.
@@ -166,7 +186,9 @@ export function play(ctx,asset,first){
       water:motor.action.water,splash:motor.action.splash,
       immersion:motor.action.immersion,splashAge:motor.action.splashAge,stroke:actor.feet.stroke??0,
       crossing:ctx.crossing===true,borough:ctx.borough===true,placed:ctx.placedSounds!==false,
-      mark:routes.mark,fight:life.said,fighting:!!life.fight}
+      mark:routes.mark,fight:life.said,fighting:!!life.fight,
+      // How far the call on the way is, for the score's Chase.
+      call:life.incident?.state==='waiting'?Math.hypot(life.incident.spot.x-x,life.incident.spot.z-z):null}
   }
 
   function render(dt,hide=false){

@@ -1,3 +1,4 @@
+import { cast } from '../../world/sidewalk/wardrobe.js'
 import { random } from '../combat/fight.js'
 import { RELAY, overheard, storyOf } from './scenes.js'
 import { createVictim, stepVictim, thank, depart, VICTIM } from './victim.js'
@@ -59,10 +60,21 @@ export function chooseEnding(story, seed, id, last = -1) {
 // their names, the victim by theirs, anyone else as named.
 export function voiceOf(story, line) {
   const [who, text] = typeof line === 'string' ? ['victim', line] : line
-  if (who === 'lead') return { name: story.crew?.lead ?? 'Crew', voice: 'crew', text }
-  if (who === 'crew') return { name: story.crew?.member ?? 'Crew', voice: 'crew', text }
-  if (who === 'victim') return { name: story.victim?.name ?? 'Victim', voice: 'victim', text }
-  return { name: who, voice: 'other', text }
+  if (who === 'lead') return { name: story.crew?.lead ?? 'Crew', voice: 'crew', femme: femme(story, 'lead'), text }
+  if (who === 'crew') return { name: story.crew?.member ?? 'Crew', voice: 'crew', femme: femme(story, 'crew'), text }
+  if (who === 'victim') return { name: story.victim?.name ?? 'Victim', voice: 'victim', femme: femme(story, 'victim'), text }
+  const other = story.victim?.with?.name === who ? looks(story.victim.with.design) : null
+  return { name: who, voice: 'other', femme: other, text }
+}
+
+// Whether a speaker's figure is a woman's (the painted lip in the
+// sidewalk wardrobe), so a voice can fit who is seen; null when unknown.
+const looks = design => cast[design] ? !!cast[design].lip : null
+export function femme(story, who) {
+  if (who === 'victim') return looks(story?.victim?.design)
+  const own = story?.crew?.look
+  if (who === 'lead' && own?.lead) return looks(own.lead[0])
+  return own?.melee?.length ? looks(own.melee[0][0]) : false
 }
 
 // Not every member of a crew talks: a dog does not.
@@ -475,7 +487,7 @@ export function createStory({ seed = 7 } = {}) {
     const story = active?.story
     if (!story || !f) return null
     const text = barks.say(story, slot, f.id, t, urgent, f.id === active.lead)
-    return text ? { type: 'say', name: crewName(story, f), voice: 'crew', text, slot, x: f.position.x, z: f.position.z } : null
+    return text ? { type: 'say', name: crewName(story, f), voice: 'crew', femme: femme(story, f.id === active.lead ? 'lead' : 'crew'), text, slot, lead: f.id === active.lead, x: f.position.x, z: f.position.z } : null
   }
 
   // The hero lands: the crew take their places as they were seen, the
@@ -560,7 +572,7 @@ export function createStory({ seed = 7 } = {}) {
     if (pleading && t >= active.plea) {
       active.plea = t+STORY.plea
       const line = barks.say(active.story, 'plea', 'victim', t, false)
-      if (line) out.push(say(active.story, typeof line === 'string' ? ['victim', line] : line, victim))
+      if (line) out.push({ ...say(active.story, typeof line === 'string' ? ['victim', line] : line, victim), slot: 'plea' })
     }
     if (t >= active.next) {
       active.next = t+STORY.every[0]+(STORY.every[1]-STORY.every[0])*rand()

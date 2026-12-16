@@ -24,7 +24,7 @@ function seen(camera) {
 
 const onFoot = mode => mode === 'ground' || mode === 'land'
 // How close to someone trapped Grip frees them.
-export const RESCUE = { reach: 3.5 }
+export const RESCUE = { reach: 4.5 }
 // Traffic is held off the junction whose picture is on the street: the
 // scene waiting (from a little before its figures are drawn, so the cars
 // go as it comes into view), the fight, and the saved person's walk over
@@ -96,7 +96,7 @@ export function createStreetLife(ctx, { seed = 7 } = {}) {
     const hero = { x: p.x, y: p.y, z: p.z, heading, moved: Math.min(moved, 5) }
     for (const e of street.step(dt, hero, { busy: busy || !!fight, place })) {
       if (e.type === 'scanner') {
-        news.push({ type: 'scanner', text: story.scanner(e.incident), spot: e.incident.spot })
+        news.push({ type: 'scanner', text: story.scanner(e.incident), spot: e.incident.spot, kind: e.incident.kind?.id })
         say(e, t, e.incident.spot)
         if (e.incident.kind.menace) calls.want('menaceNear')
       }
@@ -111,6 +111,7 @@ export function createStreetLife(ctx, { seed = 7 } = {}) {
         news.push({ type: 'running', text: 'They\'re running. Catch up!' })
       } else if (e.type === 'arrive') {
         begin(e.incident.kind.recipe, e.incident.spot, t)
+        news.push({ type: 'arrived', kind: e.incident.kind?.id })
         news.push(...story.arrive(e.incident, fight, p, t))
         // The first fights of a visit say how to fight.
         if (fights++ < 2) news.push({ type: 'tip', text: 'Strike J / X · Evade K / B · Web L / Y · Focus I / ↑' })
@@ -124,7 +125,10 @@ export function createStreetLife(ctx, { seed = 7 } = {}) {
       const { hold } = rescue.incident.kind.rescue
       const by = Math.hypot(p.x-rescue.incident.spot.x, p.z-rescue.incident.spot.z) < RESCUE.reach && onFoot(motor.action.mode)
       rescue.near = by
-      rescue.held = by && input.web ? rescue.held+dt : Math.max(0, rescue.held-dt*.5)
+      const was = rescue.held
+      rescue.held = by && input.web ? rescue.held+dt : Math.max(0, rescue.held-dt*.2)
+      // A tug felt in the hands every so often while pulling.
+      if (Math.floor(rescue.held*3) > Math.floor(was*3)) news.push({ type: 'feel', feel: [.35, .55, 70] })
       rescue.left -= dt
       if (rescue.held >= hold) finish('won', t)
       else if (rescue.left <= 0) finish('failed', t)
@@ -173,7 +177,7 @@ export function createStreetLife(ctx, { seed = 7 } = {}) {
       if (n.type !== 'follow') { news.push(n); continue }
       const next = street.follow(n.kind, hero, { place, thread: { relay: n.relay, close: n.close, story: n.story } })
       if (next) {
-        news.push({ type: 'scanner', text: story.scanner(next.incident), spot: next.incident.spot })
+        news.push({ type: 'scanner', text: story.scanner(next.incident), spot: next.incident.spot, kind: next.incident.kind?.id })
         say(next, t, next.incident.spot)
       }
     }
