@@ -16,7 +16,11 @@ export function seed(name) {
 }
 
 export function sort(voices) {
-  const english = voices.filter(v => /^en/i.test(v.lang) && !NOVELTY.test(v.name))
+  // Voices made on the device when there are any: they start at once and
+  // say when they have finished; a server's voice may do neither.
+  const all = voices.filter(v => /^en/i.test(v.lang) && !NOVELTY.test(v.name))
+  const local = all.filter(v => v.localService)
+  const english = local.length >= 2 ? local : all
   return {
     women: english.filter(v => WOMEN.test(v.name) && !/male/i.test(v.name.replace(/female/i, ''))),
     men: english.filter(v => MEN.test(v.name) && !/female/i.test(v.name)),

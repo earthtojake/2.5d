@@ -50,9 +50,12 @@ export function createRelay() {
   const speech = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null
   function pick() {
     const all = speech?.getVoices?.() ?? []
-    // A clear English voice; the browser's own default otherwise.
-    voice = all.find(v => /en-GB/i.test(v.lang) && /female|serena|kate|libby|sonia|google uk/i.test(v.name)) ??
-      all.find(v => /^en/i.test(v.lang) && v.localService) ?? all.find(v => /^en/i.test(v.lang)) ?? null
+    // A clear English voice made on the device: one fetched from a server
+    // starts late and may never say it has finished. The browser's own
+    // default otherwise.
+    const local = all.filter(v => v.localService)
+    const gb = list => list.find(v => /en-GB/i.test(v.lang) && /female|serena|kate|libby|sonia|hazel|martha|google uk/i.test(v.name))
+    voice = gb(local) ?? local.find(v => /^en/i.test(v.lang)) ?? gb(all) ?? all.find(v => /^en/i.test(v.lang)) ?? null
     pool = sort(all)
   }
   pick()
@@ -76,14 +79,20 @@ export function createRelay() {
     u.rate = how?.rate ?? 1.06
     u.pitch = how?.pitch ?? .95
     u.volume = how?.volume ?? .9
-    // A newer call cuts in over an older one.
-    if (!how?.polite) speech.cancel()
-    speech.speak(u)
+    // A newer call cuts in over an older one, a moment after: a cancel()
+    // straight before speak() can cut the new line too (Chrome).
+    if (!how?.polite && (speech.speaking || speech.pending)) { speech.cancel(); setTimeout(() => speech.speak(u), 150) }
+    else speech.speak(u)
   }
 
   // The voice queue's reader (sound/voice.js): one line in a voice of its
-  // own, `done` when it is over. The queue has already waited its turn, so
-  // whatever the browser was saying is let go.
+  // own, `done` when it is over. The queue already gives each line its
+  // turn, so nothing is cut to make room: Chrome lets a cancel() land on
+  // the line spoken straight after it, which then stops a word in. Only a
+  // browser still stuck on an old line is told to stop, and given a moment
+  // first. The line being said is held on to: Chrome stops telling a line's
+  // end once nothing refers to it.
+  let current = null
   const reader = speech ? {
     say(text, how, done) {
       const u = new SpeechSynthesisUtterance(text)
@@ -92,11 +101,13 @@ export function createRelay() {
       u.rate = how?.rate ?? 1.06
       u.pitch = how?.pitch ?? .95
       u.volume = how?.volume ?? .9
-      u.onend = u.onerror = () => done()
-      speech.cancel()
-      speech.speak(u)
+      u.onend = u.onerror = () => { if (current === u) current = null; done() }
+      u.onstart = () => how?.started?.()
+      const go = () => { current = u; speech.resume?.(); speech.speak(u) }
+      if (speech.speaking || speech.pending) { speech.cancel(); setTimeout(go, 150) } else go()
     },
-    cancel() { speech.cancel() },
+    cancel() { current = null; speech.cancel() },
+    get speaking() { return speech.speaking },
   } : null
 
   return {

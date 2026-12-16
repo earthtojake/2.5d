@@ -251,7 +251,10 @@ function realtime(ctx,game,wardrobe){
       const keep=news.type==='relay'||news.type==='say'&&!news.slot
       let spoken=false
       if(fromRelay?voiced():sound.on&&(news.type==='say'||line)){
-        const how={...line,keep,shown,radio:fromRelay,urgent:!!line?.urgent||news.type==='scanner'}
+        // Someone in the street is heard from where they stand (voice.js AIR):
+        // a shout carries, talk does not, and a line fades as the hero goes.
+        const at=news.type==='say'&&news.x!=null?{x:news.x,y:news.y,z:news.z}:null
+        const how={...line,keep,shown,radio:fromRelay,urgent:!!line?.urgent||news.type==='scanner',at,loud:news.slot?'shout':'talk'}
         // After a win the story ends on Relay's own word, so the stock praise waits it out.
         if(!(news.type==='cleared'&&game.street.scene?.story))spoken=(line&&voices.play(line.key,how))||voices.say(words,{...how,rank:fromRelay?2:0,
           speak:news.type==='say'?relay.voiceOf(news.name,news.voice,news.femme):null})
@@ -262,7 +265,10 @@ function realtime(ctx,game,wardrobe){
       if(voiced()){
         const story=game.street.scene?.story,who=story?.victim
         setTimeout(()=>voices.play(Math.random()<.5?'kai/saved':'kai/saved2'),2400)
-        if(who&&!who.unseen)setTimeout(()=>voices.play(thanks(who.name,storyFemme(story,'victim')).key),5200)
+        // Thanked from where they stand: heard only if the hero stayed.
+        const near=game.street.victim
+        if(who&&!who.unseen)setTimeout(()=>voices.play(thanks(who.name,storyFemme(story,'victim')).key,
+          near?{at:()=>({x:near.x,y:near.y,z:near.z}),keep:true}:{}),5200)
       }
       ui.rumble?.(.3,.6,90)
       for(const set of wardrobe.cleared(cleared()))
@@ -338,6 +344,8 @@ function realtime(ctx,game,wardrobe){
       n++
       if(sound.enabled)sound.update(game.listen())
     }
+    // The ears go with the hero and face the way the view does.
+    if(n){const p=game.motor.position;voices.listen({x:p.x,y:p.y,z:p.z,yaw:game.lens.yaw})}
     const {frame}=perf
     frame.step=perf.now()-began
     // Count new game frames. Fast displays may call paint several times per tick.

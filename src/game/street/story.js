@@ -453,7 +453,7 @@ export function createStory({ seed = 7 } = {}) {
   let script = [], follows = []
   const relayed = new Set()
 
-  const say = (story, line, at) => ({ type: 'say', ...voiceOf(story, line), ...(at ? { x: at.x, z: at.z } : {}) })
+  const say = (story, line, at) => ({ type: 'say', ...voiceOf(story, line), ...(at ? { x: at.x, y: at.y, z: at.z } : {}) })
   const relay = text => ({ type: 'relay', text })
   const queue = (at, news) => script.push({ at, news })
 
@@ -487,7 +487,7 @@ export function createStory({ seed = 7 } = {}) {
     const story = active?.story
     if (!story || !f) return null
     const text = barks.say(story, slot, f.id, t, urgent, f.id === active.lead)
-    return text ? { type: 'say', name: crewName(story, f), voice: 'crew', femme: femme(story, f.id === active.lead ? 'lead' : 'crew'), text, slot, lead: f.id === active.lead, x: f.position.x, z: f.position.z } : null
+    return text ? { type: 'say', name: crewName(story, f), voice: 'crew', femme: femme(story, f.id === active.lead ? 'lead' : 'crew'), text, slot, lead: f.id === active.lead, x: f.position.x, y: f.position.y, z: f.position.z } : null
   }
 
   // The hero lands: the crew take their places as they were seen, the
