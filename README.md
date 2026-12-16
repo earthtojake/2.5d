@@ -12,6 +12,8 @@ An open-world, third-person rope-swinging game in a painterly Brooklyn at dusk. 
 
 ## Controls
 
+For four untimed missions, pause on the starting roof or in free roam and choose **Missions**. Swing for five seconds in total, dive and catch a line before landing, then release and catch three new lines without landing or touching water. For the finale, let go on the upswing and fly 50 metres horizontally in one flight. If you fall short, catch another line and try again. Pause and choose **End missions** to keep exploring, or **Restart** to return to the race. Progress lasts for the current set.
+
 You start on top of the tallest tower. Hold **W + E** to leap and catch a line. It stays on for as long as you hold it: let go of **E** on the upswing to launch, and press it again to catch the next one. For a faster dive, sprint with **W + Shift**, jump with **Space** and hold **Q**, then switch to **E** near the rooftops and release on the upswing for height. Move into a wall to climb.
 
 Speed builds over a chain of well-timed releases: let go early on the upswing to be thrown forward, later to be thrown up. In the air your momentum is your own: the stick only bends the flight, so use a rope zip to change direction, or to reach a roof edge ahead and spring off it. Near a building's corner, a hard turn on the line whips you round it at full speed. Fly into a wall and you run up it on the speed you brought. Meet one at a glance with no line on, on foot or in the air below swinging speed, and you run along it instead, keeping your pace and coming down slowly: **Space** kicks off it, away and up, letting the stick go hops off, and holding the stick into the wall climbs it. Land fast and you roll it out.

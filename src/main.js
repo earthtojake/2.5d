@@ -5,6 +5,7 @@ import {openContext,stillborn} from './render/open.js'
 import {release} from './render/release.js'
 import {play,beat} from './game/play.js'
 import {controls} from './game/controls.js'
+import {missions} from './game/missions.js'
 import {outfitPanel} from './game/input/outfits.js'
 import {createSound} from './sound.js'
 import {cameraAssist} from './game/input/assist.js'
@@ -164,6 +165,8 @@ function realtime(ctx,game,wardrobe){
   const looking=()=>lookOf(wardrobe)
   const stats=playStats(looking)
   const {state,race}=game
+  let mission=null
+  const canStartMissions=()=>!courses?.current&&!race.active
   // One record per race attempt, beside the play counts and under their switch.
   const attempts=raceAttempts(stats,race,()=>({course:chosen.version,physics:chosen.physics,input:ui.device,
     assist:assist.on&&ui.device==='touch',tier:low?'low':'high',veteran:!!savedBest()}),looking)
@@ -229,7 +232,14 @@ function realtime(ctx,game,wardrobe){
       if(courses?.holds)return
       if(courses?.racing)courseAttempts?.restart()
       if(courses?.retry())return resume()
+      mission=null
       heard();attempts?.restart();stats?.reset();game.summit();resume()
+    },
+    missions(){
+      if(!canStartMissions())return
+      race.roam()
+      mission=mission?null:missions()
+      resume()
     },
     // Make a course, from the pause menu (game/courses).
     maker(){making().then(c=>{if(!c)return;resume();c.make()})},
@@ -323,6 +333,8 @@ function realtime(ctx,game,wardrobe){
     // The city's race gives way: a run under way ends as a restart would,
     // and `all` turns its course off until the next restart.
     leave(all){
+      mission=null
+      ui.menu.mission=''
       if(race.state==='run')attempts?.restart()
       if(all||race.state==='run')race.roam()
     },
@@ -386,6 +398,8 @@ function realtime(ctx,game,wardrobe){
     sync()
   }
   function sync(){
+    ui.menu.missions(canStartMissions(),!!mission)
+    ui.menu.mission=mission?.prompt??''
     ui.sync({...state,sound:sound.on,music:sound.music,assist:assist.on,haptics:pulse.on,
       boundary:game.motor.action.boundary,quality:quality.mode,board:board.available})
     sound.update(game.listen())
@@ -451,6 +465,13 @@ function realtime(ctx,game,wardrobe){
       const look=ui.look(beat)
       look.span=due-n
       game.step(input,look)
+      if(mission){
+        if(mission.step(game.motor.action,beat,game.motor.position)){
+          const index=mission.stage-1,last=mission.complete
+          sound.effect((bell,out)=>chime(bell,out,index,last))
+        }
+        if(mission.done)mission=null
+      }
       ui.feel?.(game.motor.action)
       stats?.step(input,ui.device,game.motor.action,game.challengeOn,game.finished,beat,clock)
       attempts?.step(!!(input.x||input.y||input.jump||input.grip||input.dive),beat)
@@ -482,6 +503,7 @@ function realtime(ctx,game,wardrobe){
     if(!n&&!refresh&&!resize)return
     if(resize)fit()
     refresh=false
+    ui.menu.mission=mission?.prompt??''
     ui.sync({sound:sound.on,music:sound.music,boundary:game.motor.action.boundary})
     const drawing=perf.now()
     game.render(n*beat,ui.hide)

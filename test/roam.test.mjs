@@ -32,6 +32,18 @@ function finish(c){
   for(const ring of rings)c.through(ring)
 }
 
+test('starting missions on the summit dismisses the race title and disarms the start',()=>{
+  const c=course(),{routes}=c
+  c.at(start.x,start.y,start.z)
+  assert.equal(routes.ready,true)
+  assert.equal(routes.titled,true)
+  routes.roam()
+  c.at(start.x+start.r+4,start.y-10,start.z)
+  assert.equal(routes.titled,false)
+  assert.equal(routes.active,false)
+  assert.deepEqual(c.news(),[])
+})
+
 test('roam: after a finish and free roam, nothing of the course is left until a restart',()=>{
   const c=course(),{routes}=c
   finish(c)

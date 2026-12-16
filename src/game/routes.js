@@ -89,9 +89,10 @@ export function createRoutes(ctx, own = chosen) {
     moved = false
     run.roaming = false
   }
-  // Free roam after a finish: the course is off, and only a reset brings it back.
+  // Entering free roam from the summit also dismisses the race instructions.
   function roam() {
     clear()
+    run.hint = false
     run.roaming = true
   }
 
