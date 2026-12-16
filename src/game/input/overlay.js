@@ -77,8 +77,10 @@ export function overlay(on, state, invoke, canPulse=false) {
   menu.append(held)
   let mode = initial
   let lastSound = state.sound, lastMusic = null, hidden = state.hide, fade, summit = false, shown = false
+  const missionButton = get('[data-do="missions"]')
+  let prompt = ''
   const notice = () => {
-    output.textContent = state.boundary ? 'City limit · Turn back' : ''
+    output.textContent = state.boundary ? 'City limit · Turn back' : prompt
   }
   root.classList.add(mode)
   document.body.append(root)
@@ -217,7 +219,7 @@ export function overlay(on, state, invoke, canPulse=false) {
         shown = true
       }
     }
-    if (state.hide || state.paused) cue.hidden = true
+    if (state.hide || state.paused || prompt) cue.hidden = true
     else if (hidden) {
       cue.hidden = false
       cue.classList.remove('done')
@@ -334,6 +336,16 @@ export function overlay(on, state, invoke, canPulse=false) {
   return {pad, update, fullscreen, activity, stick, aim, press, navigate, unplug, dispose, view, offer, openPanel, back, keep,
     // Whether the pause card itself is up: not the results, a board or a panel.
     get card(){return menu.open && !pauseCard.hidden},
+    missions(available,active){
+      missionButton.hidden = !available
+      missionButton.querySelector('span').textContent = active ? 'End missions' : 'Missions'
+    },
+    set mission(text){
+      if (text === prompt) return
+      prompt = text
+      if (prompt) cue.hidden = true
+      if (!fade) notice()
+    },
     raceCard, set raceKeys(fn){raceKeys=fn}, set rumbles(fn){rumbles=fn; arrange()},
     get device(){return mode==='controller'?'gamepad':mode==='touch'?'touch':'keyboard'}}
 }

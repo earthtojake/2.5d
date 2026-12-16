@@ -76,6 +76,7 @@ export function markup({signup=false, state={}, device={}, mode='keys'}={}) {
         </div>
         <div class="actions make">
           ${button('maker','Make a course','course')}
+          ${button('missions','Missions','grip')}
           <button data-do="leaveCourse" type="button" hidden>${icon('exit')}<span>Leave course</span></button>
           <button data-do="ownCourse" type="button" hidden>${icon('course')}<span>Your course</span></button>
         </div>

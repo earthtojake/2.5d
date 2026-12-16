@@ -15,7 +15,7 @@ const order = text => [...text.matchAll(/<button\b([^>]*)>/g)].map(([,attrs])=>
 const between = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)))
 
 test('the card reads: Resume, the actions, the settings, then Get Updates',()=>{
-  assert.deepEqual(order(html),['resume','reset','board','entry','maker','leaveCourse','ownCourse',...SETTINGS.map(s=>s.do)])
+  assert.deepEqual(order(html),['resume','reset','board','entry','maker','missions','leaveCourse','ownCourse',...SETTINGS.map(s=>s.do)])
   const at = needle => html.indexOf(needle)
   assert(at('<header>') < at('class="actions"'))
   assert(at('class="actions"') < at('class="settings"'))
@@ -25,7 +25,8 @@ test('the card reads: Resume, the actions, the settings, then Get Updates',()=>{
   const actions = between(html,'class="actions"','class="settings"')
   assert.match(actions,/data-do="reset"[^>]*aria-keyshortcuts="R"[\s\S]*<span>Restart<\/span><kbd>R<\/kbd>/)
   assert.match(actions,/data-do="board"[^>]*aria-keyshortcuts="Tab"[\s\S]*<span>Leaderboard<\/span><kbd>Tab<\/kbd>/)
-  // Make a course stands under them, alone until a linked course gives a way out.
+  // Missions share the course row in free roam.
+  assert.match(html,/data-do="missions"[^>]*>[\s\S]*?<span>Missions<\/span>/)
   const make = between(html,'class="actions make"','class="settings"')
   assert.match(make,/data-do="maker"[\s\S]*<span>Make a course<\/span>/)
   assert.match(make,/<button data-do="leaveCourse" type="button" hidden>/)
