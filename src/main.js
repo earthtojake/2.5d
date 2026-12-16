@@ -119,13 +119,16 @@ function realtime(ctx,game,wardrobe){
   // round where the hero starts, each with a sign over its door. Inside,
   // the city waits and the room has its own loop (game/interior.js).
   const placed=settle(game.roam.blocks,game.motor.position)
-  const signs=placesHud(placed)
+  // Enter, or a tap on a place's sign, asks to go in at the nearest door.
+  let knock=false
+  const signs=placesHud(placed,()=>{knock=true})
+  addEventListener('keydown',e=>{if((e.code==='Enter'||e.code==='NumpadEnter')&&!state.paused&&!inside.open&&!cityMap?.open)knock=true})
   let doorHeld=0,doorRest=0,lastInput=null
   const inside=createInterior({renderer:ctx.renderer,read:dt=>({input:ui.read(),look:ui.look(dt)}),
     tune:()=>sound.on?sound.radio.next():null,
     onLeave:()=>{sound.mood(null);doorRest=1.5;doorHeld=0;document.body.classList.remove('indoors');prev=performance.now();refresh=true}})
   // A handle for checking places by hand: ?debug in the address.
-  if(__CAPTURE__||params.has("debug"))globalThis.places={placed,inside,game}
+  if(__CAPTURE__||params.has("debug"))globalThis.places={placed,inside,game,sound,get voices(){return voices}}
   // Relay, the dispatcher's voice (game/street/relay.js), on its own switch.
   const relay=createRelay()
   // Relay's calls come in over a walkie-talkie: squelch, hiss and a roger beep.
@@ -133,7 +136,7 @@ function realtime(ctx,game,wardrobe){
   relay.radio=walkie
   // The recorded voices (art/voice): Relay over the walkie-talkie, Kai,
   // the crews and the people saved. Browser speech only where none fits.
-  const voices=createVoices({audio:()=>sound.audio,walkie})
+  const voices=createVoices({audio:()=>sound.audio,walkie,talking:on=>{sound.talking=on}})
   let swungFrom=null,joyAt=20
   const voiced=()=>relay.on&&sound.on&&recorded('relay/hello')
   voices.warm(['relay/hello','relay/copy','kai/land','kai/onit'])
@@ -334,7 +337,8 @@ function realtime(ctx,game,wardrobe){
     // Walking into a door takes you inside, unless a fight is on.
     if(n&&lastInput&&!game.street.fight){
       doorRest=Math.max(0,doorRest-n*beat)
-      const at=doorway(placed,game.motor.position,game.motor.action,doorRest?{}:lastInput,game.lens.yaw,doorHeld,n*beat)
+      const at=doorway(placed,game.motor.position,game.motor.action,doorRest?{}:lastInput,game.lens.yaw,doorHeld,n*beat,knock&&!doorRest)
+      knock=false
       doorHeld=at.held
       if(at.place){
         document.body.classList.add('indoors');inside.enter(at.place)

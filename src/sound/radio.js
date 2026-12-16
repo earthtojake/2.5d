@@ -87,12 +87,13 @@ export function crackle(ctx, out, at = ctx.currentTime) {
 }
 
 // The choice of station, kept in this browser.
-const key = 'swing-radio'
-export function remembered(list) {
+// A new player starts on `first` (the score, or off on the published site).
+const key = 'swing-radio-2'
+export function remembered(list, first = list[0]) {
   try {
     const id = localStorage.getItem(key)
-    return list.find(s => s.id === id) ?? list[0]
-  } catch { return list[0] }
+    return list.find(s => s.id === id) ?? first
+  } catch { return first }
 }
 export function remember(s) {
   try { localStorage.setItem(key, s.id) } catch { /* This page only. */ }

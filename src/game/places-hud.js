@@ -12,8 +12,10 @@ const css = `
   color:var(--ink,#221c2d);font-style:normal;font-size:12px}
 .ink-places .sign small{font:600 11px 'Barlow',sans-serif;text-transform:none;opacity:.75;margin-left:4px}
 .ink-places .sign.close{background:var(--paper,#ffedcf);color:var(--ink,#221c2d)}
+.ink-places .sign.knock{pointer-events:auto;cursor:pointer;box-shadow:0 0 0 2px var(--sun,#ffbd75),0 6px 18px #0008}
+.ink-places .sign.knock small{opacity:1;font-weight:800}
 `
-export function placesHud(places) {
+export function placesHud(places, knock = () => {}) {
   const style = document.createElement('style'); style.textContent = css; document.head.append(style)
   const root = document.createElement('div'); root.className = 'ink-places'
   document.body.append(root)
@@ -22,10 +24,13 @@ export function placesHud(places) {
     e.innerHTML = '<i></i><span></span><small></small>'
     e.querySelector('i').textContent = p.icon
     e.querySelector('span').textContent = p.name
+    // A tap or click on a sign close by goes in, as Enter does.
+    e.addEventListener('pointerdown', ev => { if (e.classList.contains('knock')) { ev.stopPropagation(); knock(p) } })
     root.append(e)
     return e
   })
   const v = new Vector3()
+  const touch = matchMedia?.('(pointer: coarse)').matches
   return {
     update(hero, camera, hide) {
       root.style.display = hide ? 'none' : ''
@@ -36,8 +41,10 @@ export function placesHud(places) {
         const show = d < DOOR.see && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1
         e.style.display = show ? '' : 'none'
         if (!show) return
+        const can = d <= DOOR.knock
         e.classList.toggle('close', d < 12)
-        e.querySelector('small').textContent = d < 12 ? 'walk in' : Math.round(d)+' m'
+        e.classList.toggle('knock', can)
+        e.querySelector('small').textContent = can ? (touch ? 'Tap to go in' : 'Enter ⏎ to go in') : d < 12 ? 'walk up to the door' : Math.round(d)+' m'
         e.style.transform = `translate(${(v.x*.5+.5)*innerWidth}px,${(-v.y*.5+.5)*innerHeight}px) translate(-50%,-100%)`
       })
     },

@@ -10,6 +10,9 @@ try {
 } catch { /* Not built by Vite: no moods. */ }
 export const MOODS = Object.fromEntries(Object.entries(files).map(([k, url]) => [/([^/]+)\.mp3$/.exec(k)[1], url]))
 
+// The score sits well under the game: about 9 dB below full.
+export const LEVEL = .36
+
 export const MOOD = {
   near: 320,       // a call within this many metres, and moving, is a chase
   moving: 6,       // metres a second
@@ -68,7 +71,7 @@ export function createMoods(ctx) {
     if (!t) return
     clearTimeout(t.off)
     t.el.play().catch(() => {})
-    t.gain.gain.setTargetAtTime(.8, now, fade/3)
+    t.gain.gain.setTargetAtTime(LEVEL, now, fade/3)
   }
   function silence() {
     for (const t of tracks.values()) { t.gain.gain.cancelScheduledValues(0); t.gain.gain.value = 0; t.el.pause() }

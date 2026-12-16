@@ -63,15 +63,17 @@ export function settle(blocks, home, places = PLACES) {
 }
 
 // Walking into a door: on foot, within reach, pushing toward it for a beat.
-export const DOOR = { reach: 2.6, hold: .35, see: 320 }
+// `knock`: within this many metres, Enter (or a tap on the sign) goes in.
+export const DOOR = { reach: 3.5, hold: .25, see: 320, knock: 7 }
 
-export function doorway(places, hero, action, input, viewYaw, held, dt) {
+export function doorway(places, hero, action, input, viewYaw, held, dt, knock = false) {
   if (!(action.mode === 'ground' || action.mode === 'land')) return { place: null, held: 0 }
   let near = null, nd = Infinity
   for (const p of places) {
     const d = Math.hypot(p.door.x-hero.x, p.door.z-hero.z)
     if (d < nd) { nd = d; near = p }
   }
+  if (near && knock && nd <= DOOR.knock) return { place: near, held: 0, near }
   if (!near || nd > DOOR.reach) return { place: null, held: 0, near: nd < 12 ? near : null }
   // The stick's push in the world, as the motor reads it; it must lead
   // toward the door, so walking past one does not go in.

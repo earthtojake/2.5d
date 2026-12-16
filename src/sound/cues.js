@@ -1,10 +1,10 @@
 import { LINES } from './voice-lines.js'
-import { castOf } from './voice.js'
+import { castOf, spoken } from './voice.js'
 
 // Which recorded line (voice-lines.js) a piece of street news calls for,
 // if any: { key: 'voice/id', radio, urgent, text }. `text` is what the
-// line says, for its caption. Story dialogue written for one scene has no
-// recording; it stays a caption. `n` picks between a line's takes.
+// line says, for its caption. A story's own line plays its own recording
+// when it has one (story-lines.mjs); else a stock line of the same kind. `n` picks between a line's takes.
 const words = key => {
   const [v, id] = key.split('/')
   return LINES[v]?.[id]?.replace(/\[[^\]]*\]\s*/g, '').trim()
@@ -22,6 +22,8 @@ export function cue(news, n = Math.random()) {
     case 'cleared': return out(n < .5 ? 'relay/safe' : 'relay/good', { radio: true })
     case 'failed': return out(/down/i.test(news.text) ? 'relay/beaten' : 'relay/late', { radio: true, urgent: true })
     case 'say': {
+      const own = news.text && spoken(news.text)
+      if (own) return { key: own, text: news.text, urgent: news.slot === 'notice' }
       if (news.voice === 'crew' && news.slot) {
         const v = castOf('crew', news.name, news.femme, news.lead)
         const slot = news.slot === 'notice' && v !== 'boss' && v !== 'queen' ? 'notice' : news.slot

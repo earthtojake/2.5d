@@ -43,3 +43,12 @@ test('walking into a door goes in; walking past it or standing still does not',(
   assert.equal(doorway([p],hero,ground,{y:1},0,.3,.2).place,null,'walking away')
   assert.equal(doorway([p],hero,{mode:'air'},{y:1},Math.PI,.3,.2).place,null,'in the air')
 })
+
+test('close to a door, Enter goes in from any side, standing still',()=>{
+  const place={id:'diner',door:{x:0,z:0}}
+  const ground={mode:'ground'}
+  assert.equal(doorway([place],{x:5,z:3},ground,{x:0,y:0},0,0,1/60,true).place,place)
+  // Too far, or in the air, it does not.
+  assert.equal(doorway([place],{x:9,z:0},ground,{x:0,y:0},0,0,1/60,true).place,null)
+  assert.equal(doorway([place],{x:1,z:0},{mode:'air'},{x:0,y:0},0,0,1/60,true).place,null)
+})

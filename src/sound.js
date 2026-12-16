@@ -1,5 +1,5 @@
 import { createScene, durations, lengths, starts, song } from './sound/scene.js'
-import { SCORE, tune, following, onAir, duck, DUCK, crackle, remembered, remember } from './sound/radio.js'
+import { SCORE, OFF, tune, following, onAir, duck, DUCK, crackle, remembered, remember } from './sound/radio.js'
 import { stations } from './sound/stations.js'
 import { createMoods, MOODS } from './sound/moods.js'
 
@@ -47,7 +47,7 @@ export function createSound() {
   let enabled = false, audible = false
   // The radio: the station on the dial, the song playing, the songs loaded,
   // and the bed both the score and the songs pass through, under the effects.
-  let dial = remembered(stations), song_ = null, bed, listen, ducked = 0
+  let dial = remembered(stations, typeof __RADIO_OFF__ !== 'undefined' && __RADIO_OFF__ ? OFF : stations[0]), song_ = null, bed, listen, ducked = 0
   // A song that came on because the last one ended starts from its top;
   // whoever wants to know (the radio card) hears about the change.
   let fromTop = null, changed = null
@@ -55,6 +55,9 @@ export function createSound() {
   // With the recorded moods (moods.js) the score is theirs; the old
   // generated score stays silent under them.
   let moods = null
+  // Someone speaking: the music steps back so every word is heard.
+  let talk = false
+  const TALK = 9
   const scoreLevel = () => +(on.music && dial === SCORE && !MOODS.roam)
   function stop() {
     if (!audible) return
@@ -218,7 +221,7 @@ export function createSound() {
     let sum = 0
     for (const x of meter) sum += x*x
     const level = 10*Math.log10(sum/meter.length+1e-12)
-    const want = duck(level,!!state.fighting)
+    const want = duck(level,!!state.fighting)+(talk ? TALK : 0)
     bed.gain.setTargetAtTime(10**(-want/20),now,want>ducked ? DUCK.attack : DUCK.release)
     ducked = want
     // Play the station on the dial, if it is a song.
@@ -269,6 +272,8 @@ export function createSound() {
     // The live context and the master, for sounds made in the moment.
     get audio(){ return enabled && ctx && master && on.effects ? {ctx, out: master} : null },
     get on(){return on.effects},
+    // Applied with the duck on the next frame.
+    set talking(on) { talk = on },
     // Hold the score on a mood (an interior's Calm), or null to let it follow play.
     mood(name){ moods?.hold(name) },
     radio: { stations, get station(){return dial}, next:()=>turn(1), back:()=>turn(-1),
