@@ -48,43 +48,71 @@ export function pick(voice, base, n = Math.random()) {
 }
 
 // Who comes first when two want to speak: Relay over the radio, then Kai,
-// then everyone on the street.
+// then everyone on the street. Rank decides only who an urgent line may cut
+// in over; otherwise lines are said in the order they came, so a
+// conversation keeps its order.
 const rank = key => key.startsWith('relay/') ? 2 : key.startsWith('kai/') ? 1 : 0
-export const VOICE = { queue: 6, stale: 10, gap: .12 }
+// `queue`: most lines waiting; `stale`: seconds a passing line (a bark, a
+// whoop) may wait before it is dropped; a line of a story (`keep`) always
+// waits its turn. `gap`: the breath between two lines. `speech`: seconds
+// allowed per letter of a line read by the browser, should it never say
+// it has finished.
+export const VOICE = { queue: 8, stale: 6, gap: .15, speech: .09 }
 
-export function createVoices({ audio, walkie, talking = () => {} }) {
+// One voice at a time, recorded or read out. A line is either a recording
+// (`key`, voice-lines.js) or words for the browser to read (`text`) when
+// there is no recording of them. `how`:
+//   radio   over the walkie-talkie (Relay)
+//   urgent  may cut in over a lesser line still talking (not a story's)
+//   keep    a story's line: never dropped for waiting, never cut
+//   rank    who is speaking, for read lines (recordings say by their key)
+//   shown   called once, as the line starts (or, if it never will, as it
+//           is dropped), so its caption comes up with its voice
+//   gain    level of a recording
+//   speak   the browser voice for a read line (relay.js voiceFor)
+export function createVoices({ audio, walkie, talking = () => {}, speech = null,
+  have = key => !!clips[key], fetchClip = key => fetch(clips[key]).then(r => r.arrayBuffer()),
+  clock = () => performance.now()/1000, later = (f, s) => setTimeout(f, s*1000) }) {
   const buffers = new Map()
   // `busy` is held from the moment a line is chosen (its file may still be
-  // loading) until it ends, so two lines never start over each other.
-  let playing = null, busy = false, queue = []
+  // loading) until it ends and its breath is over, so two never overlap.
+  let playing = null, busy = false, held = false, heldAt = 0, queue = []
+  // Bumped by hush(): a line still loading or in its breath is let go.
+  let gen = 0
 
   async function load(key) {
     if (!buffers.has(key)) buffers.set(key, (async () => {
       const a = audio(); if (!a) return null
-      const res = await fetch(clips[key])
-      return a.ctx.decodeAudioData(await res.arrayBuffer())
+      return a.ctx.decodeAudioData(await fetchClip(key))
     })().catch(() => { buffers.delete(key); return null }))
     return buffers.get(key)
   }
 
+  const show = entry => { const f = entry.how.shown; entry.how.shown = null; f?.() }
+  const fresh = (q, now) => q.how.keep || now-q.at < VOICE.stale
+
   function next() {
     playing = null
-    const now = performance.now()/1000
-    queue = queue.filter(q => now-q.at < VOICE.stale)
-    const q = queue.shift()
-    // Still busy through the breath between two lines.
+    const now = clock()
+    for (const q of queue) if (!fresh(q, now)) show(q)
+    queue = queue.filter(q => fresh(q, now))
+    // Paused: the line said is finished, the rest wait for the game.
+    const q = held ? null : queue.shift()
     busy = !!q
-    if (q) setTimeout(() => start(q.key, q.how), VOICE.gap*1000)
+    const g = gen
+    if (q) later(() => g === gen ? start(q) : (show(q), next()), VOICE.gap)
     else talking(false)
   }
 
-  async function start(key, how) {
+  async function start(entry) {
     busy = true
     talking(true)
-    const buffer = await load(key)
+    if (entry.text) return read(entry)
+    const g0 = gen
+    const buffer = await load(entry.key)
     const a = audio()
-    if (!buffer || !a) return next()
-    const { radio = false, gain = 1 } = how
+    if (!buffer || !a || g0 !== gen) { show(entry); return next() }
+    const { radio = false, gain = 1 } = entry.how
     const src = a.ctx.createBufferSource(), g = a.ctx.createGain()
     src.buffer = buffer
     g.gain.value = gain
@@ -102,38 +130,93 @@ export function createVoices({ audio, walkie, talking = () => {} }) {
     g.connect(a.out)
     // The squelch first, then the voice, clear of it.
     src.start(a.ctx.currentTime+(radio ? .22 : .02))
-    playing = { src, rank: rank(key), radio }
+    show(entry)
+    const line = { stop: () => { try { src.stop() } catch {} }, entry }
+    playing = line
     src.onended = () => {
       if (radio) walkie?.close()
-      if (playing?.src === src) next()
+      if (playing === line) next()
     }
   }
 
-  // Play a line now, or as soon as the one speaking is done. A more
-  // important line marked urgent cuts in over a lesser one; otherwise it
-  // goes to the front of the line. Lines kept waiting too long are dropped.
-  function play(key, how = {}) {
-    if (!clips[key] || !audio()) return false
-    if (!busy) { start(key, how); return true }
-    const entry = { key, how, at: performance.now()/1000, rank: rank(key) }
-    if (how.urgent && playing && playing.rank < entry.rank) {
-      queue = queue.filter(q => q.rank >= entry.rank)
+  // Words with no recording, read by the browser's own voice: over the
+  // walkie-talkie for Relay, squelch first. The browser does not always say
+  // when it has finished, so a line has at most its length in time.
+  function read(entry) {
+    const { radio = false, speak = null } = entry.how
+    if (!speech) { show(entry); return next() }
+    let done = false
+    const line = { entry, stop: () => { speech.cancel(); finish() } }
+    function finish() {
+      if (done) return
+      done = true
+      if (radio) walkie?.close()
+      if (playing === line) next()
+    }
+    playing = line
+    if (radio) walkie?.open()
+    later(() => {
+      if (done || playing !== line) return
+      show(entry)
+      speech.say(entry.text, speak, finish)
+      later(finish, 2+entry.text.length*VOICE.speech)
+    }, radio ? .25 : 0)
+  }
+
+  function add(entry) {
+    if (!busy && !held) { start(entry); return true }
+    const p = playing?.entry
+    if (entry.how.urgent && p && !p.how.keep && p.rank < entry.rank) {
       queue.unshift(entry)
-      try { playing.src.stop() } catch {}
+      playing.stop()
       return true
     }
-    // Waiting in order of who matters most, then who asked first.
-    const at = queue.findIndex(q => q.rank < entry.rank)
+    // Urgent: ahead of the lesser lines waiting. Otherwise last in line.
+    const at = entry.how.urgent ? queue.findIndex(q => q.rank < entry.rank) : -1
     if (at < 0) queue.push(entry); else queue.splice(at, 0, entry)
-    if (queue.length > VOICE.queue) queue.pop()
+    // Too many waiting: the oldest passing line goes, never a story's.
+    while (queue.length > VOICE.queue) {
+      const i = queue.findIndex(q => !q.how.keep)
+      if (i < 0) break
+      show(queue[i])
+      queue.splice(i, 1)
+    }
     return true
   }
 
+  // A recorded line, now or as soon as the one speaking is done.
+  function play(key, how = {}) {
+    if (!have(key) || !audio()) return false
+    return add({ key, how: { ...how }, at: clock(), rank: rank(key) })
+  }
+  // Words with no recording, read out in their turn.
+  function say(text, how = {}) {
+    if (!text || !speech || !audio()) return false
+    return add({ text, how: { ...how }, at: clock(), rank: how.rank ?? 0 })
+  }
+
   return {
-    play,
+    play, say,
     // Fetch the lines that come first, so the first call is not late.
-    warm(keys) { for (const k of keys) if (clips[k]) load(k) },
-    hush() { queue = []; try { playing?.src.stop() } catch {} },
+    warm(keys) { for (const k of keys) if (have(k)) load(k) },
+    // Everything stops: Sound off. What was waiting still gets its caption.
+    hush() {
+      gen++
+      const waiting = queue
+      queue = []
+      for (const q of waiting) show(q)
+      if (playing) playing.stop()
+      else if (!busy) talking(false)
+    },
+    // The game paused: finish the line being said, hold the rest.
+    // Time paused does not count against a line kept waiting.
+    hold(on) {
+      if (!!on === held) return
+      held = !!on
+      if (held) heldAt = clock()
+      else for (const q of queue) q.at += clock()-heldAt
+      if (!held && !busy && queue.length) next()
+    },
     get busy() { return busy },
   }
 }

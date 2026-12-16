@@ -39,7 +39,8 @@ function markup(options) {
           <span>${key('Y')} Web</span>
           <span>${key('↑')} Focus</span>
           <span>${key('View')} Map</span>
-          <span>${key('L3')} Radio</span>
+          <span>${key('◀')}${key('▶')} Radio</span>
+          <span>${key('↓')} Go in</span>
         </div>
       </div>
       <div class="pad">

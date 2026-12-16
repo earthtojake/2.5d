@@ -112,7 +112,7 @@ export function createInterior({ renderer, read, onLeave, tune = null }) {
   hud.className = 'ink-inside'; hud.hidden = true
   hud.innerHTML = `<div class="title"></div><div class="dot"></div><div class="tags"></div>
     <div class="say" hidden></div><div class="prompt" hidden></div>
-    <div class="keys">WASD or stick: walk · A/D or drag: turn · E: talk / use · Esc or the door: leave</div>`
+    <div class="keys">WASD or stick: walk · A/D or drag: turn · E or Ⓐ: talk / use · Esc, Menu or the door: leave</div>`
   document.body.append(hud)
   const q = s => hud.querySelector(s)
   const title = q('.title'), tags = q('.tags'), say = q('.say'), prompt = q('.prompt')

@@ -107,11 +107,13 @@ export function gamepad(on, state, held, ui, invoke) {
     }
     // A click of the right stick faces the race's sphere.
     if (down & RS) invoke('face')
-    // The radio: a click of the left stick tunes on; out of a fight the
-    // D-pad turns the dial either way (in one, it parries and zips).
+    // The radio: out of a fight the D-pad turns the dial either way, Off
+    // among the stations; a click of the left stick tunes on too.
     if (down & LS) invoke('radioNext')
     if (down & RIGHT) invoke('radioPadNext')
     if (down & LEFT) invoke('radioPadBack')
+    // D-pad down goes in at a door close by, as Enter does.
+    if (down & DOWN) invoke('enter')
     pad.x = x*move
     pad.y = -y*move
     pad.dx = -u*aim*2.8

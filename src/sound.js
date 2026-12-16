@@ -58,6 +58,14 @@ export function createSound() {
   // Someone speaking: the music steps back so every word is heard.
   let talk = false
   const TALK = 9
+  // The voices have a line of their own to the speakers, made once and kept:
+  // the mix is torn down and built again on a pause or a hitch, and a line
+  // half said must not go with it.
+  let voices = null
+  function voiceOut() {
+    if (!voices) { voices = ctx.createGain(); voices.connect(ctx.destination) }
+    return voices
+  }
   const scoreLevel = () => +(on.music && dial === SCORE && !MOODS.roam)
   function stop() {
     if (!audible) return
@@ -100,6 +108,7 @@ export function createSound() {
   function set(value) {
     on.music = on.effects = value
     stored(value)
+    if (voices) voices.gain.setTargetAtTime(+value,ctx.currentTime,.011)
     if (audible) {
       mix.effects.level.gain.setTargetAtTime(+value,ctx.currentTime,.011)
       mix.music.level.gain.setTargetAtTime(scoreLevel(),ctx.currentTime,.011)
@@ -272,6 +281,8 @@ export function createSound() {
     // The live context and the master, for sounds made in the moment.
     get audio(){ return enabled && ctx && master && on.effects ? {ctx, out: master} : null },
     get on(){return on.effects},
+    // The voices' own line out (voice.js), which outlives the mix.
+    get voice(){ return enabled && ctx && on.effects ? {ctx, out: voiceOut()} : null },
     // Applied with the duck on the next frame.
     set talking(on) { talk = on },
     // Hold the score on a mood (an interior's Calm), or null to let it follow play.

@@ -29,6 +29,10 @@ export const SETTINGS = [
   {do:'toggleSound', name:'Sound', show:onOff('sound','sound','muted')},
   // Relay, the dispatcher's voice that reads out new trouble.
   {do:'toggleRelay', name:'Relay', label:'Dispatch voice', show:onOff('relay','sound','muted')},
+  // The radio's station, turned on from here as from the D-pad or , and .
+  {do:'radioNext', name:'Radio', label:'Radio station', choice:true,
+    show:s=>({on:!!s.station && s.station !== 'Radio off', value:s.station && s.station !== 'Radio off' ? s.station : 'Off',
+      icon:s.station && s.station !== 'Radio off' ? 'sound' : 'muted'})},
   {do:'toggleNight', name:'Sky', choice:true,
     show:s=>({on:!!s.night, value:s.night?'Dusk':'Sunset', icon:s.night?'moon':'sun'})},
   {do:'quality', name:'Graphics', choice:true, show:s=>({value:title(s.quality||'auto'), icon:'gauge'})},

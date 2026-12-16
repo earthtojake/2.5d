@@ -24,7 +24,7 @@ import {radioCard} from './sound/radio-card.js'
 import {bigMap} from './game/routes/bigmap.js'
 import {createRelay,line as relayLine} from './game/street/relay.js'
 import {createWalkie} from './sound/walkie.js'
-import {createVoices,has as recorded} from './sound/voice.js'
+import {createVoices} from './sound/voice.js'
 import {cue,thanks} from './sound/cues.js'
 import {femme as storyFemme} from './game/street/story.js'
 import {settle,doorway} from './game/places.js'
@@ -121,8 +121,9 @@ function realtime(ctx,game,wardrobe){
   const placed=settle(game.roam.blocks,game.motor.position)
   // Enter, or a tap on a place's sign, asks to go in at the nearest door.
   let knock=false
-  const signs=placesHud(placed,()=>{knock=true})
-  addEventListener('keydown',e=>{if((e.code==='Enter'||e.code==='NumpadEnter')&&!state.paused&&!inside.open&&!cityMap?.open)knock=true})
+  const signs=placesHud(placed,()=>{knock=true},()=>ui.device)
+  const goIn=()=>{if(!state.paused&&!inside.open&&!cityMap?.open)knock=true}
+  addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='NumpadEnter')goIn()})
   let doorHeld=0,doorRest=0,lastInput=null
   const inside=createInterior({renderer:ctx.renderer,read:dt=>({input:ui.read(),look:ui.look(dt)}),
     tune:()=>sound.on?sound.radio.next():null,
@@ -132,13 +133,13 @@ function realtime(ctx,game,wardrobe){
   // Relay, the dispatcher's voice (game/street/relay.js), on its own switch.
   const relay=createRelay()
   // Relay's calls come in over a walkie-talkie: squelch, hiss and a roger beep.
-  const walkie=createWalkie(()=>sound.audio)
+  const walkie=createWalkie(()=>sound.voice)
   relay.radio=walkie
   // The recorded voices (art/voice): Relay over the walkie-talkie, Kai,
   // the crews and the people saved. Browser speech only where none fits.
-  const voices=createVoices({audio:()=>sound.audio,walkie,talking:on=>{sound.talking=on}})
+  const voices=createVoices({audio:()=>sound.voice,walkie,speech:relay.reader,talking:on=>{sound.talking=on}})
   let swungFrom=null,joyAt=20
-  const voiced=()=>relay.on&&sound.on&&recorded('relay/hello')
+  const voiced=()=>relay.on&&sound.on
   voices.warm(['relay/hello','relay/copy','kai/land','kai/onit'])
   const actions={
     toggleRelay(){relay.toggle();sync()},
@@ -153,10 +154,11 @@ function realtime(ctx,game,wardrobe){
       if(inside.open){inside.leave();return}
       state.paused=!state.paused
       if(state.paused)stats?.idle()
+      voices.hold(state.paused)
       sync()
     },
     quality(){gfx.cycle();sync()},
-    toggleSound(){sound.toggle();sync()},
+    toggleSound(){if(!sound.toggle())voices.hush();sync()},
     assist,
     haptics:pulse,
     toggleAssist(){assist.set(!assist.on);sync()},
@@ -166,8 +168,10 @@ function realtime(ctx,game,wardrobe){
     face(){if(!state.paused)game.lens.face()},
     // The radio: next and back from the keys or the left stick, and from the
     // D-pad only out of a fight, where it parries and zips instead.
-    radioNext(){dial.show(sound.radio.next(),sound.on)},
-    radioBack(){dial.show(sound.radio.back(),sound.on)},
+    radioNext(){dial.show(sound.radio.next(),sound.on);if(state.paused)sync()},
+    radioBack(){dial.show(sound.radio.back(),sound.on);if(state.paused)sync()},
+    // D-pad down, near a door.
+    enter:goIn,
     radioPadNext(){if(!game.street.fight&&!state.paused)dial.show(sound.radio.next(),sound.on)},
     radioPadBack(){if(!game.street.fight&&!state.paused)dial.show(sound.radio.back(),sound.on)},
     // R always goes back to the summit.
@@ -230,22 +234,29 @@ function realtime(ctx,game,wardrobe){
   function heard(){
     for(let news;(news=game.street.poll());){
       if(news.type==='feel'){ui.rumble?.(...news.feel);continue}
-      streetUi.heard(news,game.t)
-      // Relay reads out new trouble, a runner and a call gone cold. Its
-      // own word on a story is captioned whether or not it speaks.
+      // A spoken line's caption comes up as it is said, not before; the rest
+      // (the call's banner, a clear) at once.
+      if(news.type!=='say'&&news.type!=='relay')streetUi.heard(news,game.t)
       const said=relayLine(news,game.motor.position)
-      const line=voiced()?cue(news):null
-      if(line)voices.play(line.key,line)
-      if(said&&relay.on){
-        // A written line with no recording comes over the radio as text,
-        // with the squelch, rather than in a browser's voice beside real ones.
-        if(!line&&voiced()){walkie.open();setTimeout(()=>walkie.close(),900)}
-        else if(!line)relay.say(said,sound.on)
-        if(news.type!=='relay')streetUi.heard({type:'line',who:'relay',text:said},game.t)
+      // A recording if there is one: the story's own words, else a stock
+      // line of the same kind (then captioned as recorded). Relay's own
+      // word on a story never stands in for anything, so it has no stock line.
+      const line=sound.on?cue(news):null
+      const fromRelay=!!said||!!line?.key.startsWith('relay/')
+      const words=news.type==='say'&&line?line.text:news.type==='say'||news.type==='relay'?news.text:said
+      const caption=news.type==='say'||news.type==='relay'?{...news,text:words}:said?{type:'line',who:'relay',text:said}:null
+      const shown=caption?()=>streetUi.heard(caption,game.t):null
+      // A story's lines wait their turn and are never dropped; the
+      // crew's shouts in a fight are, if too late to mean anything.
+      const keep=news.type==='relay'||news.type==='say'&&!news.slot
+      let spoken=false
+      if(fromRelay?voiced():sound.on&&(news.type==='say'||line)){
+        const how={...line,keep,shown,radio:fromRelay,urgent:!!line?.urgent||news.type==='scanner'}
+        // After a win the story ends on Relay's own word, so the stock praise waits it out.
+        if(!(news.type==='cleared'&&game.street.scene?.story))spoken=(line&&voices.play(line.key,how))||voices.say(words,{...how,rank:fromRelay?2:0,
+          speak:news.type==='say'?relay.voiceOf(news.name,news.voice,news.femme):null})
       }
-      // The people in a story are always captioned; voiced by a recording
-      // when one fits, else (with no recordings at all) by the browser.
-      if(news.type==='say'&&!line&&!voiced())relay.speak(news.text,sound.on,news.name,news.voice,news.femme)
+      if(!spoken)shown?.()
       if(news.type==='failed'&&/down/i.test(news.text)&&voiced())setTimeout(()=>voices.play('kai/down'),2600)
       if(news.type!=='cleared')continue
       if(voiced()){
@@ -262,10 +273,11 @@ function realtime(ctx,game,wardrobe){
   function resume(){
     ui.reset()
     state.paused=false
+    voices.hold(false)
     sync()
   }
   function sync(){
-    ui.sync({...state,sound:sound.on,relay:relay.on,assist:assist.on,haptics:pulse.on,
+    ui.sync({...state,sound:sound.on,relay:relay.on,station:sound.radio.station.name,assist:assist.on,haptics:pulse.on,
       boundary:game.motor.action.boundary,quality:quality.mode})
     sound.update(game.listen())
     pending=0;lastStep=prev=performance.now()

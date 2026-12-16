@@ -15,7 +15,7 @@ const css = `
 .ink-places .sign.knock{pointer-events:auto;cursor:pointer;box-shadow:0 0 0 2px var(--sun,#ffbd75),0 6px 18px #0008}
 .ink-places .sign.knock small{opacity:1;font-weight:800}
 `
-export function placesHud(places, knock = () => {}) {
+export function placesHud(places, knock = () => {}, device = () => '') {
   const style = document.createElement('style'); style.textContent = css; document.head.append(style)
   const root = document.createElement('div'); root.className = 'ink-places'
   document.body.append(root)
@@ -44,7 +44,7 @@ export function placesHud(places, knock = () => {}) {
         const can = d <= DOOR.knock
         e.classList.toggle('close', d < 12)
         e.classList.toggle('knock', can)
-        e.querySelector('small').textContent = can ? (touch ? 'Tap to go in' : 'Enter ⏎ to go in') : d < 12 ? 'walk up to the door' : Math.round(d)+' m'
+        e.querySelector('small').textContent = can ? (device() === 'gamepad' ? 'D-pad ↓ to go in' : touch ? 'Tap to go in' : 'Enter ⏎ to go in') : d < 12 ? 'walk up to the door' : Math.round(d)+' m'
         e.style.transform = `translate(${(v.x*.5+.5)*innerWidth}px,${(-v.y*.5+.5)*innerHeight}px) translate(-50%,-100%)`
       })
     },

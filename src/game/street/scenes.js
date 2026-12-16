@@ -1283,7 +1283,7 @@ export const RELAY = {
     'Perch and listen, if you like. They are talking',
   ],
   safe: [
-    'Victim safe. Nicely done',
+    'Victim is safe. Nice work, Kai',
     'That is one good night for someone',
     'Logging that name. Street is clear',
   ],

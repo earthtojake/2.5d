@@ -81,8 +81,29 @@ export function createRelay() {
     speech.speak(u)
   }
 
+  // The voice queue's reader (sound/voice.js): one line in a voice of its
+  // own, `done` when it is over. The queue has already waited its turn, so
+  // whatever the browser was saying is let go.
+  const reader = speech ? {
+    say(text, how, done) {
+      const u = new SpeechSynthesisUtterance(text)
+      const own = how?.voice ?? voice
+      if (own) u.voice = own
+      u.rate = how?.rate ?? 1.06
+      u.pitch = how?.pitch ?? .95
+      u.volume = how?.volume ?? .9
+      u.onend = u.onerror = () => done()
+      speech.cancel()
+      speech.speak(u)
+    },
+    cancel() { speech.cancel() },
+  } : null
+
   return {
     say,
+    reader,
+    // The browser voice for a person in a story, kept for them all game.
+    voiceOf(name, role, femme) { return voiceFor(pool, name, role, femme, voice) },
     // A person in a story, in a voice of their own.
     speak(text, sound, name, role, femme) {
       say(text, sound, voiceFor(pool, name, role, femme, voice))

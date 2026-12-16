@@ -11,11 +11,16 @@ const words = key => {
 }
 const two = (v, id, n) => n < .5 || !LINES[v]?.[id+'2'] ? `${v}/${id}` : `${v}/${id}2`
 
+// Relay's written word, matched to a recording that says the same.
+const plain = t => String(t).replace(/\[[^\]]*\]/g, '').toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim()
+const relaySaid = Object.fromEntries(Object.keys(LINES.relay ?? {}).map(id => [plain(words('relay/'+id)), 'relay/'+id]))
+
 export function cue(news, n = Math.random()) {
   const out = (key, how = {}) => LINES[key.split('/')[0]]?.[key.split('/')[1]] ? { key, text: words(key), ...how } : null
   switch (news.type) {
     case 'scanner': return out('relay/'+news.kind, { radio: true, urgent: true })
     case 'running': return out('relay/running', { radio: true, urgent: true })
+    case 'relay': { const key = relaySaid[plain(news.text)]; return key ? out(key, { radio: true }) : null }
     case 'escaped': return out('relay/escaped', { radio: true })
     case 'arrived': return out(n < .34 ? 'kai/land' : n < .67 ? 'kai/land2' : 'kai/land3')
     case 'wave': return out(two('kai', 'taunt', n))
