@@ -256,6 +256,16 @@ export function createLens(camera,motor,ctx={}){
       const guide=(lens.assist?share(handRest)*behind(turn):smoothstep(yawRest,.56,1.45))*smoothstep(planar,5,15)
       yaw+=clamp(turn*1.85,-1.42,1.42)*guide*dt
     }
+    // On foot the assist centres the view the same way, only slower: a
+    // thumb steering her round a corner should not also have to drag the
+    // view round after her. A drag still takes the view at once and keeps
+    // it for a moment after letting go, and standing still, or running
+    // back toward the view, is left alone.
+    if(!led&&!captured&&lens.assist&&(a.mode==='ground'||a.mode==='land')&&planar>1.2){
+      const turn=difference(Math.atan2(-v.x,-v.z),yaw)
+      const guide=share(handRest)*behind(turn)*smoothstep(planar,1.2,4.5)
+      yaw+=clamp(turn*1.25,-.7,.7)*guide*dt
+    }
     // The aim's own heading, and the one the eye draws this tick.
     const cosAim=cos(yaw),sinAim=sin(yaw),aimForward=-v.z*cosAim-v.x*sinAim
     const drawYaw=yaw-heldYaw
