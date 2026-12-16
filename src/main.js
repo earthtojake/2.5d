@@ -466,9 +466,9 @@ function realtime(ctx,game,wardrobe){
       look.span=due-n
       game.step(input,look)
       if(mission){
-        if(mission.step(game.motor.action,beat)){
-          const index=mission.stage-1
-          sound.effect((bell,out)=>chime(bell,out,index,index===2))
+        if(mission.step(game.motor.action,beat,game.motor.position)){
+          const index=mission.stage-1,last=mission.complete
+          sound.effect((bell,out)=>chime(bell,out,index,last))
         }
         if(mission.done)mission=null
       }

@@ -12,7 +12,7 @@ An open-world, third-person rope-swinging game in a painterly Brooklyn at dusk. 
 
 ## Controls
 
-For three untimed missions, pause on the starting roof or in free roam and choose **Missions**. Swing for five seconds in total, dive and catch a line before landing, then release and catch three new lines without landing or touching water. Pause and choose **End missions** to keep exploring, or **Restart** to return to the race. Progress lasts for the current set.
+For four untimed missions, pause on the starting roof or in free roam and choose **Missions**. Swing for five seconds in total, dive and catch a line before landing, then release and catch three new lines without landing or touching water. For the finale, let go on the upswing and fly 50 metres horizontally in one flight. If you fall short, catch another line and try again. Pause and choose **End missions** to keep exploring, or **Restart** to return to the race. Progress lasts for the current set.
 
 You start on top of the tallest tower. Hold **W + E** to leap and catch a line. It stays on for as long as you hold it: let go of **E** on the upswing to launch, and press it again to catch the next one. For a faster dive, sprint with **W + Shift**, jump with **Space** and hold **Q**, then switch to **E** near the rooftops and release on the upswing for height. Move into a wall to climb.
 
