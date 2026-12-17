@@ -198,15 +198,15 @@ export function createVoices({ audio, walkie, talking = () => {}, speech = null,
       src.buffer = buffer
       g.gain.value = gain
       let place = null
-      // Over the radio: a narrow band and a little grit, like a handset.
+      // Over the radio: only a touch of handset, the low end and the very top
+      // taken off. The squelch and the hiss around it (walkie.js) say radio;
+      // the recorded voice itself stays whole, breath and feeling and all,
+      // never narrowed or driven into something that sounds made.
       if (radio) {
-        const hp = a.ctx.createBiquadFilter(), lp = a.ctx.createBiquadFilter(), drive = a.ctx.createWaveShaper()
-        hp.type = 'highpass'; hp.frequency.value = 300
-        lp.type = 'lowpass'; lp.frequency.value = 3600
-        const curve = new Float32Array(256)
-        for (let i = 0; i < 256; i++) { const x = i/128-1; curve[i] = Math.tanh(1.8*x)/Math.tanh(1.8) }
-        drive.curve = curve
-        src.connect(hp).connect(lp).connect(drive).connect(g)
+        const hp = a.ctx.createBiquadFilter(), lp = a.ctx.createBiquadFilter()
+        hp.type = 'highpass'; hp.frequency.value = 160
+        lp.type = 'lowpass'; lp.frequency.value = 7000
+        src.connect(hp).connect(lp).connect(g)
         walkie?.open()
       } else if (heard) {
         // In the street: the air's filter, the distance and the side.

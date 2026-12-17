@@ -21,10 +21,9 @@ const wobble = seq => 1+.045*Math.sin(seq*2.71)
 
 export const FIGHT_CUES = {
   hit: (e, s) => e.heavy
-    ? [['heavy', 0, .62, wobble(s)], [takes('grunt', 4, s), .03, .26, .92+.1*Math.sin(s)]]
-    : [[takes('punch', 4, s), 0, .4+.03*Math.min(e.combo ?? 0, 10), wobble(s)],
-       ...(s%3 === 0 ? [[takes('grunt', 4, s), .02, .18, 1.05]] : [])],
-  launch: (e, s) => [['heavy', 0, .5, 1.12], [takes('grunt', 4, s), .04, .22, 1.1]],
+    ? [['heavy', 0, .62, wobble(s)]]
+    : [[takes('punch', 4, s), 0, .4+.03*Math.min(e.combo ?? 0, 10), wobble(s)]],
+  launch: (e, s) => [['heavy', 0, .5, 1.12]],
   slam: (e, s) => [['heavy', 0, .66, .86], ['fall', .05, .4, 1]],
   glance: (e, s) => [['parry', 0, .18, 1.3+.05*Math.sin(s)]],
   miss: (e, s) => [['whiff', 0, .2, wobble(s)]],
@@ -32,7 +31,7 @@ export const FIGHT_CUES = {
   window: () => [['tick', 0, .45, 1]],
   dodge: (e, s) => [['dodge', 0, .34, wobble(s)]],
   perfect: () => [['perfect', 0, .5, 1], ['dodge', 0, .28, .9]],
-  parry: (e, s) => [['parry', 0, .58, wobble(s)], [takes('grunt', 4, s+1), .06, .2, 1.08]],
+  parry: (e, s) => [['parry', 0, .58, wobble(s)]],
   deflect: () => [['parry', 0, .42, 1.18]],
   whiff: () => [['whiff', 0, .24, .8]],
   shot: (e, s) => [['shot', 0, .32, wobble(s)]],
@@ -41,8 +40,8 @@ export const FIGHT_CUES = {
   disarm: () => [['wrap', 0, .3, 1.1], ['parry', .03, .16, 1.5]],
   unshield: () => [['heavy', 0, .4, 1.25], ['parry', .02, .3, .8]],
   zip: () => [['whip', 0, .28, 1.1], ['snap', .02, .22, 1.05]],
-  ko: (e, s) => [['fall', .08, .5, wobble(s)], [takes('grunt', 4, s+2), 0, .24, .82]],
-  hurt: (e, s) => [['heavy', 0, .38, .74], [takes('grunt', 4, s), .02, .3, .9]],
+  ko: (e, s) => [['fall', .08, .5, wobble(s)]],
+  hurt: (e, s) => [['heavy', 0, .38, .74]],
   finisher: () => [['finisher', 0, .72, 1], ['scratch', .5, .2, 1]],
   explode: () => [['finisher', 0, .62, .7], ['fall', .1, .4, .8]],
   scanner: () => [['scanner', 0, .3, 1]],

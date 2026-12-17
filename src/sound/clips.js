@@ -11,11 +11,11 @@ export const clips = {
   scuff1: 0.65, scuff2: 0.65, scuff3: 0.65,
   flick: 0.31, pencil: 0.66,
   // The fight: hits in four takes, the heavy blow, parry and
-  // its tick, dodges, webs, falls, the finisher, grunts, guns, the scanner.
+  // its tick, dodges, webs, falls, the finisher, guns, the scanner.
   punch1: 0.6, punch2: 0.6, punch3: 0.6, punch4: 0.62, heavy: 0.72, parry: 0.5,
   tick: 0.14,
   whiff: 0.25, dodge: 0.4, perfect: 0.6, wrap: 0.55, fall: 0.62, finisher: 0.78,
-  grunt1: 0.32, grunt2: 0.32, grunt3: 0.32, grunt4: 0.32, shot: 0.26, scanner: 1, scratch: 0.38,
+  shot: 0.26, scanner: 1, scratch: 0.38,
 }
 
 // Mono beds and gestures for the river, after the flight overdub.
