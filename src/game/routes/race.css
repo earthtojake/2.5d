@@ -16,6 +16,7 @@
 .ink-controls .race .offer {min-height:40px;padding:0 12px;color:var(--sheet);background:var(--ink);
   font:italic 800 18px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
 .ink-controls .race header {margin:0;padding-bottom:13px}
+.ink-controls .race .actions {display:flex;align-items:center;gap:6px}
 /* The city and its course, under the card's title. */
 .ink-controls .race h2 .where {display:block;margin-top:5px;font:italic 800 16px/1 'Barlow Condensed',sans-serif;
   letter-spacing:.02em;text-transform:uppercase;color:#73444b;white-space:nowrap}
@@ -168,7 +169,19 @@
 .ink-controls .race li.own :is(.rank,.date) {color:var(--sun)}
 .ink-controls .race li.own.would {background:#ffbf78;color:var(--ink)}
 .ink-controls .race li.own.would :is(.rank,.date) {color:#73444b}
-/* Leaderboard. The list scrolls; the header, tabs and own row stay put. */
+/* Leaderboard and per-leg splits. The list scrolls; the header stays put. */
+.ink-controls .race .splits .total {font:italic 800 18px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ink-controls .race .splits li {grid-template-columns:28px 1fr auto auto auto;gap:8px}
+.ink-controls .race .splits .delta {
+  font:italic 800 14px/1 'Barlow Condensed',sans-serif;
+  font-variant-numeric:tabular-nums;
+  padding:2px 6px 3px;
+  color:var(--ink);
+  clip-path:polygon(0 8%,100% 0,96% 90%,4% 100%);
+}
+.ink-controls .race .splits .delta:empty {display:none}
+.ink-controls .race .splits .delta.ahead {background:#5fe3cb}
+.ink-controls .race .splits .delta.behind {background:#ff8f7c}
 .ink-controls .race .tabs {display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ink-controls .race .tabs [aria-selected="true"] {color:var(--sheet);background:var(--ink)}
 .ink-controls .race .list {

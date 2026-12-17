@@ -5,7 +5,8 @@
 import './race.css'
 import { icon, credit } from '../input/ink.js'
 import { course } from './chosen.js'
-import { time } from './hud.js'
+import { legSplits } from './splits.js'
+import { time, gap } from './hud.js'
 import { check, reasons, suggest, tidy, longest, plain } from './names.js'
 import { shown, counted, everyone } from './board.js'
 import { form } from '../signup.js'
@@ -15,6 +16,7 @@ import { css } from '../../player/wardrobe.js'
 const glyph = path => '<svg aria-hidden="true" viewBox="0 0 24 24">'+path+'</svg>'
 const marks = {
   trophy:glyph('<path d="M6 2.6 18.3 2l-.6 5.2c3.9-1.7 4.8 2.9-.9 5.3-1 1.6-2.2 2.7-3.6 3.2l.3 2.8 3.3.4.3 2.6-10.5.3.2-2.8 3.5-.4.1-2.8C8.9 15.1 7.7 14 6.8 12.3 1.3 10.1 1.9 5.3 5.8 7.2zm-.1 6.7C4.6 8.3 4 9.2 6 10.4zm12 .2-.1 1.2c1.8-1.1 1.5-2.1.1-1.2z"/>'),
+  splits:glyph('<path d="M4 5h16v3H4zm0 5.5h12v3H4zM4 16h16v3H4z"/>'),
   back:glyph('<path d="M10.4 4.3 12.6 6 8.3 10.6l12.6-.5.1 3.4-12.8.3 4.6 4.3-2 2.1L2.7 12z"/>'),
   close:glyph('<path d="m4.8 3.2 7.4 7.1 7-7.4 2 2.1-6.9 7.4 7 7-2.4 2.3-6.8-7.2-7.2 7.3-2-2.3 6.9-7-7.3-7z"/>'),
   tick:glyph('<path d="m2.6 12.6 2.3-2.2 4.6 4.5L19.4 4l2.2 2.3L9.6 19.8z"/>')
@@ -41,7 +43,10 @@ const markup = title => `
   <section class="results" aria-labelledby="race-title">
     <header>
       <h2 id="race-title">Finish<small class="where"></small></h2>
-      ${button('trophy','Board',marks.trophy,'data-go="board" aria-label="Leaderboard"')}
+      <div class="actions">
+        ${button('splits-btn','Splits',marks.splits,'data-go="splits" aria-label="Leg splits"')}
+        ${button('trophy','Board',marks.trophy,'data-go="board" aria-label="Leaderboard"')}
+      </div>
     </header>
     <div class="clock"><time></time></div>
     <div class="standing" role="status"><span class="place"></span><span class="versus"></span></div>
@@ -84,6 +89,16 @@ const markup = title => `
       <button type="submit" class="keep" hidden>Save</button>
     </form>
   </section>
+  <section class="splits" aria-labelledby="splits-title" hidden>
+    <header>
+      <h2 id="splits-title">Splits<small class="where"></small></h2>
+      ${button('back','Back',marks.back)}
+    </header>
+    <div class="over"><span class="course"></span><span class="total"></span></div>
+    <div class="list" tabindex="0" role="region" aria-label="Per-leg splits">
+      <ol></ol>
+    </div>
+  </section>
   ${credit}`
 
 const stale = 'The game has been updated. Reload the page to race for the board. This time is saved on this device.'
@@ -102,11 +117,12 @@ export function racePanel({host,board:own,view,device,outfits}) {
   // The city and the course, on the card and over the board's rows. A
   // published course's name can arrive after the course.
   const where = ()=>cityName()+'  ·  '+title()
-  get('.where').textContent = where()
-  const results = get('.results'), table = get('.board')
+  for (const el of host.querySelectorAll('.where')) el.textContent = where()
+  const results = get('.results'), table = get('.board'), splitsPage = get('.splits')
   const clock = get('.clock time'), spot = get('.standing .place'), versus = get('.versus'), prize = get('.prize')
   const who = get('.who'), field = get('#race-name'), keep = who.querySelector('.keep'), change = who.querySelector('.change')
-  const slice = get('.slice'), say = get('.say'), again = get('.again'), trophy = get('.trophy')
+  const slice = get('.slice'), say = get('.say'), again = get('.again'), trophy = get('.trophy'), splitsBtn = get('.splits-btn')
+  const splitsList = get('.splits .list ol'), splitsTotal = get('.splits .total'), splitsCourse = get('.splits .course')
   const list = get('.list ol'), state = get('.list .state'), pinned = get('.mine'), scroller = get('.list')
   const unsent = get('.unsent'), count = get('.board .count'), all = get('.board .everyone')
   // Get Updates, under the buttons, in a build that has it.
@@ -278,7 +294,7 @@ export function racePanel({host,board:own,view,device,outfits}) {
     refused = false
     opened = performance.now()
     origin = 'results'
-    get('.where').textContent = where()
+    for (const el of host.querySelectorAll('.where')) el.textContent = where()
     clock.textContent = time(result.time)
     const {previous} = result
     versus.textContent = !previous ? 'First finish' : result.record ? 'New best' : 'Best '+time(previous.at(-1))
@@ -287,8 +303,10 @@ export function racePanel({host,board:own,view,device,outfits}) {
     signup?.paint(true)
     naming(false)
     slice.replaceChildren()
+    splitsBtn.hidden = !legSplits(result.splits,previous,course.legs).length
     results.hidden = false
     table.hidden = true
+    splitsPage.hidden = true
     view('race')
     around()
     if (board.available) fetchBoard().then(()=>{ if (next === result) around() })
@@ -418,7 +436,7 @@ export function racePanel({host,board:own,view,device,outfits}) {
     title = next?.title ?? (()=>course.title)
     hear(b)
     result = data = loading = null
-    get('.where').textContent = where()
+    for (const el of host.querySelectorAll('.where')) el.textContent = where()
   }
 
   // The words for a board with nothing to show: loading, out of reach, or
@@ -488,6 +506,7 @@ export function racePanel({host,board:own,view,device,outfits}) {
     get('.board .back').hidden = direct
     get('.board .close').hidden = !direct
     results.hidden = true
+    splitsPage.hidden = true
     table.hidden = false
     view('race')
     editing(false)
@@ -508,8 +527,35 @@ export function racePanel({host,board:own,view,device,outfits}) {
     }
   }
 
+  function openSplits() {
+    if (!result) return
+    const parts = legSplits(result.splits,result.previous,course.legs)
+    splitsCourse.textContent = title()
+    splitsTotal.textContent = time(result.time)
+    splitsList.replaceChildren(...parts.map((leg,i)=>{
+      const li = document.createElement('li')
+      const dur = leg.time >= 6000 ? time(leg.time) : (leg.time/100).toFixed(2)+'s'
+      const delta = leg.delta === null ? '' : leg.delta === 0 ? 'even' : gap(leg.delta)
+      const badge = cell('delta'+(leg.delta < 0 ? ' ahead' : leg.delta > 0 ? ' behind' : ''),delta)
+      li.append(cell('rank',String(i+1)),cell('name',leg.name),cell('time',dur),badge,cell('date','@ '+time(leg.at)))
+      return li
+    }))
+    results.hidden = true
+    table.hidden = true
+    splitsPage.hidden = false
+    view('race')
+    queueMicrotask(()=>get('.splits .back').focus({preventScroll:true}))
+  }
+
   function back() {
-    if (origin === 'results' && result) {
+    if (!splitsPage.hidden) {
+      splitsPage.hidden = true
+      results.hidden = false
+      standing()
+      paintWho()
+      around()
+      splitsBtn.focus({preventScroll:true})
+    } else if (origin === 'results' && result) {
       table.hidden = true
       results.hidden = false
       standing()
@@ -523,6 +569,7 @@ export function racePanel({host,board:own,view,device,outfits}) {
     const hit = e.target.closest('button')
     if (!hit) return
     if (hit.dataset.go === 'board') openBoard('results')
+    else if (hit.dataset.go === 'splits') openSplits()
     else if (hit.classList.contains('back')) back()
     else if (hit.dataset.tab) { tab = hit.dataset.tab; paint() }
     else if (hit.classList.contains('reload')) {
@@ -631,6 +678,6 @@ export function racePanel({host,board:own,view,device,outfits}) {
 
   return {results:openResults,board:openBoard,back,navigate,use,
     get subject(){return board},
-    get open(){return !results.hidden || !table.hidden},
+    get open(){return !results.hidden || !table.hidden || !splitsPage.hidden},
     get showing(){return !host.hidden && !table.hidden}}
 }
