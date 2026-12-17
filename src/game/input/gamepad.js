@@ -118,15 +118,18 @@ export function gamepad(on, state, held, ui, invoke) {
     pad.y = -y*move
     pad.dx = -u*aim*2.8
     pad.dy = v*aim*1.6
-    pad.zoom = (!!(bits & LB) - !!(bits & RB))*4
     pad.run = !!(bits & LT)
     held.grip.set('pad',bits & RT)
     held.jump.set('pad',bits & A)
-    // In a fight: X strikes, B evades (the game keeps a grounded evade
-    // from also diving), Y webs, D-pad up spends Focus.
+    // In a fight, as the open-city games lay it out: X strikes, B evades
+    // (the game keeps a grounded evade from also diving), Y is Web Strike,
+    // RB the web shooter (tap to shoot, hold to yank), LB parries, and
+    // Y and B together, or D-pad up, the finisher.
     held.attack?.set('pad',bits & X)
     held.dodge?.set('pad',bits & B)
-    held.web?.set('pad',bits & Y)
+    held.strike?.set('pad',bits & Y)
+    held.web?.set('pad',bits & RB)
+    held.parry?.set('pad',bits & LB)
     held.finisher?.set('pad',bits & UP)
   }
 

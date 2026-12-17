@@ -23,8 +23,10 @@ function markup(options) {
         <div class="keys second">
           <span>${key('J')} Strike</span>
           <span>${key('K')} Evade</span>
-          <span>${key('L')} Web</span>
-          <span>${key('I')} Focus</span>
+          <span>${key('I')} Web Strike</span>
+          <span>${key('L')} Web shooter</span>
+          <span>${key('O')} Parry</span>
+          <span>${key('U')} Finisher</span>
           <span>${key('M')} Map</span>
           <span>${key(',')}${key('.')} Radio</span>
         </div>
@@ -36,8 +38,10 @@ function markup(options) {
         <div class="gamepad second">
           <span>${key('X')} Strike</span>
           <span>${key('B')} Evade</span>
-          <span>${key('Y')} Web</span>
-          <span>${key('↑')} Focus</span>
+          <span>${key('Y')} Web Strike</span>
+          <span>${key('RB')} Web shooter</span>
+          <span>${key('LB')} Parry</span>
+          <span>${key('Y')}+${key('B')} Finisher</span>
           <span>${key('View')} Map</span>
           <span>${key('◀')}${key('▶')} Radio</span>
           <span>${key('↓')} Go in</span>

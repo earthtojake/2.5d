@@ -21,7 +21,9 @@ const GRAVITY = 23.5
 // situation picks the move: Strike closes, strings, launches or zips;
 // Evade dodges, or parries an attack that can be parried; Focus finishes
 // an enemy in reach, or heals when nobody is.
-const presses = ['attack', 'dodge', 'web', 'finisher']
+const presses = ['attack', 'dodge', 'web', 'finisher', 'strike', 'parry']
+// Web Strike and Evade together: one of them pressed now, the other held.
+const chord = (pressed, input) => (pressed.strike && input.dodge) || (pressed.dodge && input.strike)
 // How far Strike reaches to zip to an enemy grows with the combo.
 // It starts past the string's own lunge (reach 2.2 + lunge 4 m).
 export const WARP = [{ combo: 0, range: 10 }, { combo: 5, range: 14 }, { combo: 15, range: 18 }]
@@ -823,7 +825,8 @@ export function createFight({ seed = 1, difficulty = 'amazing' } = {}) {
   }
 
   function heal() {
-    if (hero.focus < 1 || hero.health >= HERO.health) return
+    // Nothing to spend it on: the press is answered, not swallowed.
+    if (hero.focus < 1 || hero.health >= HERO.health) { emit({ type: 'nofocus' }); return }
     hero.focus -= 1
     hero.health = Math.min(HERO.health, hero.health+FOCUS.healPerBar)
     emit({ type: 'heal', health: hero.health })
@@ -981,11 +984,24 @@ export function createFight({ seed = 1, difficulty = 'amazing' } = {}) {
     if (busy && hero.timer > 0) {
       // Evade cuts any blow short, its windup included, a web move, or
       // the end of a flinch (a knockdown only as he gets up).
-      if (pressed.dodge && (hero.state === 'string' || hero.state === 'webhold' ||
+      // The finisher's two buttons, a beat apart: the second lands while
+      // the first has only just begun.
+      if (chord(pressed, input) && !hero.jammed && (hero.state === 'dodge' || hero.state === 'zip' || hero.state === 'string') &&
+          (specialReady() || hero.focus >= FOCUS.finisher) && aim(body, STRING.reach+STRING.lunge+WEB.strikeRange)) {
+        hero.queued = false
+        lunge = null
+        return focus(body)
+      }
+      if ((pressed.dodge || pressed.parry) && (hero.state === 'string' || hero.state === 'webhold' ||
           hero.state === 'flinch' && hero.timer <= hero.cancel)) {
         hero.queued = false
         hero.reel = null
-        return evade(body, input)
+        return pressed.parry ? parry(body) : evade(body, input)
+      }
+      // Web Strike out of a landed blow: on to the next one.
+      if (pressed.strike && !hero.jammed && hero.state === 'string' && hero.struck) {
+        const next = aim(body, WEB.strikeRange)
+        if (next && next !== hero.target && zip(body, WEB.strikeRange)) { hero.queued = false; return }
       }
       // Focus cuts short the end of a blow that has landed, so a takedown
       // flows straight out of the chain.
@@ -1008,11 +1024,21 @@ export function createFight({ seed = 1, difficulty = 'amazing' } = {}) {
       hero.state = 'ready'
     }
 
-    // Ready: read the buttons, most urgent first.
+    // Ready: read the buttons, most urgent first. Web Strike and Evade
+    // pressed together are the finisher, as in the open-city games.
+    if (chord(pressed, input) && !hero.jammed) return focus(body)
     if (pressed.dodge) return evade(body, input)
+    if (pressed.parry) return parry(body)
     if (pressed.finisher && !hero.jammed) return focus(body)
     if (pressed.webHold) return webHold(body)
     if (pressed.webTap) return web(body)
+    // Web Strike: zip to the enemy in front and kick, from any distance in
+    // the line's reach; with nobody there, it says so.
+    if (pressed.strike) {
+      if (!hero.jammed && zip(body, WEB.strikeRange)) return
+      emit({ type: 'nostrike' })
+      return
+    }
     if (pressed.attack) {
       // Just after a blow ends, with no press during it: in rhythm.
       const crit = hero.combo > 0 && hero.presses === 0 && now-hero.readyAt <= CRITICAL.grace && !hero.critLast

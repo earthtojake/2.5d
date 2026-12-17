@@ -618,7 +618,7 @@ export function createStory({ seed = 7 } = {}) {
     const held = victim?.state === 'held' || victim?.state === 'dragged'
     const next = story.failed?.follow && (held || !victim) ? story.failed.follow : null
     const free = story.failed?.follow && !next
-    const text = free ? RELAY.free.replace('{name}', victim.name) : story.failed?.relay
+    const text = free ? RELAY.free : story.failed?.relay
     if (text) out.push(relay(text))
     if (next) follows.push({ at: t+STORY.follow, ...next, near: zone.spot })
     if (victim) {
@@ -668,8 +668,7 @@ export function createStory({ seed = 7 } = {}) {
         else if (gap <= STORY.shout && lines.length) { queue(at, say(after.story, lines[0], victim)); at += STORY.line }
         const missed = !here && gap > STORY.shout
         if (missed) {
-          const name = after.story.victim?.name ?? 'They'
-          queue(at, relay(pick(RELAY.missed, seed, after.zone.id).replace('{name}', name)))
+          queue(at, relay(pick(RELAY.missed, seed, after.zone.id)))
           at += STORY.line
         }
         // The thread that brought the hero here closes first, whatever

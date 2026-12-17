@@ -1552,9 +1552,61 @@ export function brawl(root, bones) {
     carrier.position.copy(home)
     carrier.updateWorldMatrix(false, true)
   }
+  // The fighting stance (research/combat-animation.md §4.1): while a fight
+  // is on, between and under the blows, the body never drops back to a
+  // plain stand. Knees bent and the weight low, the lead shoulder turned
+  // toward the enemy and both hands up, bouncing on the balls of the feet
+  // and swaying a little side to side, the head steady on the target.
+  // Every blow comes out of it and goes back into it. Walking about in a
+  // fight, the legs are the walk's and the guard stays up top.
+  const READY = { in: .16, out: .32, dip: .12, bob: .02, beat: 1.7, sway: .85, blade: 16, lean: 13 }
+  const ready = { on: false, moving: 0, w: 0, t: 0 }
+  function stance(on, moving = 0) { ready.on = !!on; ready.moving = Math.max(0, Math.min(1, moving)) }
+  // How much of the stance shows under a move at its age: all of it as the
+  // move comes in and goes, none at its height.
+  let dipNow = 0
+  function guardPose(g) {
+    dipNow = 0
+    if (g <= 0) return
+    const t = ready.t, bob = Math.sin(t*2*Math.PI*READY.beat), sway = Math.sin(t*2*Math.PI*READY.sway)
+    const s = 1, stand = 1-ready.moving
+    dipNow = (-READY.dip*stand+READY.bob*bob)*g
+    if (carrier && home && !playing) {
+      carrier.position.set(home.x+sway*.025*g*stand, home.y+dipNow, home.z)
+      carrier.updateWorldMatrix(true, true)
+    }
+    root.getWorldQuaternion(qc)
+    qf.copy(qc)
+    const hip = bone('hip')
+    // Bladed: the lead (left) shoulder toward the target, the weight
+    // rocking from foot to foot.
+    if (hip) {
+      hip.updateWorldMatrix(true, false)
+      turnWorld(hip, turnIn(3*g, -READY.blade*s*g*stand, sway*2.5*g*stand, qc))
+      euler.set(3*g*D, -READY.blade*s*g*stand*D, 0, 'YXZ')
+      qf.multiply(qe.setFromEuler(euler))
+    }
+    const low = bone('spine_01'), chest = bone('spine_02') ?? low, head = bone('head')
+    if (low) { low.updateWorldMatrix(true, false); turnWorld(low, turnIn(4*g, -4*s*g, 0, qf)) }
+    if (chest) { chest.updateWorldMatrix(true, false); turnWorld(chest, turnIn((READY.lean+2*bob)*g, -6*s*g, -sway*2*g, qf)) }
+    // The eyes stay on the enemy, over the turned shoulders.
+    if (head) { head.updateWorldMatrix(true, false); turnWorld(head, turnIn(-(READY.lean*.6+1.5*bob)*g, (READY.blade+10)*s*g*stand, sway*2*g, qf)) }
+    // The hands up and loose, a little circling in time with the bounce.
+    const lift = .04*bob, roll = .03*sway
+    limb('arm', s, g, { upper: [s*.5, -.55+lift, .55], fore: [s*.12, .55+lift, .85] }, qf)
+    limb('arm', -s, g, { upper: [-s*.45, -.65-lift, .38+roll], fore: [-s*.18, .7, .7] }, qf)
+    if (stand > 0) {
+      limb('leg', s, g*stand, L([s*.2, -.9, .32], [s*.05, -.97, -.12]), qf)
+      limb('leg', -s, g*stand, L([-s*.22, -.9, -.22], [-s*.05, -.9, -.42]), qf)
+    }
+  }
+
   // After the solvers have posed the body for this frame.
   function apply(dt) {
-    if (!playing && !fade) { offset = 0; shown.on = false; return false }
+    ready.t += dt
+    const goal = ready.on ? 1 : 0
+    ready.w += Math.sign(goal-ready.w)*Math.min(Math.abs(goal-ready.w), dt/(goal ? READY.in : READY.out))
+    if (!playing && !fade && ready.w <= 0) { offset = 0; shown.on = false; return false }
     // Where the feet stood before the move touched them: the body back
     // where the solvers put it, not where the last frame's step left it.
     rest()
@@ -1577,10 +1629,13 @@ export function brawl(root, bones) {
       playing.age += dt*(playing.age < m.c ? playing.rate : Math.max(1, playing.rate*.6))
       playing.real += dt
       if (playing.age >= m.length) { playing = null; offset = 0 }
-      else pose(m, shake)
     }
+    // The stance first, under whatever move is playing, then the move over it.
+    const under = playing ? 1-envelope(MOVES[playing.name], playing.age) : 1
+    guardPose(ready.w*under)
+    if (playing) pose(MOVES[playing.name], shake)
     if (fade) blend(dt)
-    if (!playing && !fade) { rest(); shown.on = false; return false }
+    if (!playing && !fade && ready.w <= 0) { rest(); shown.on = false; return false }
     root.getWorldQuaternion(qc)
     if (!playing) qf.copy(qc)
     floor()
@@ -1612,7 +1667,7 @@ export function brawl(root, bones) {
     if (carrier && home) {
       const r = at.root ?? [0, 0, 0]
       const left = r[1]*w, ahead = (r[0]+shake)*w, c = Math.cos(o), n = Math.sin(o)
-      carrier.position.set(home.x+left*c+ahead*n, home.y+r[2]*w, home.z-left*n+ahead*c)
+      carrier.position.set(home.x+left*c+ahead*n, home.y+r[2]*w+dipNow, home.z-left*n+ahead*c)
       carrier.updateWorldMatrix(true, true)
     }
     const hip = bone('hip')
@@ -1648,5 +1703,5 @@ export function brawl(root, bones) {
   }
   // Down: on the floor after a knockdown or beaten, until he is getting up.
   const downed = () => !!playing && MOVES[playing.name].up > playing.age
-  return { perform, heard, apply, get playing() { return playing }, get offset() { return offset }, get downed() { return downed() } }
+  return { perform, heard, apply, stance, get ready() { return ready.w }, get playing() { return playing }, get offset() { return offset }, get downed() { return downed() } }
 }

@@ -496,3 +496,26 @@ test('in a real fight each finisher blow lands with the body on its beat',()=>{
   }
   assert.deepEqual([...seen].sort(),['aircombo','flurry','pindown','reversal'])
 })
+
+test('in a fight the hero holds a fighting stance between blows, and lets it go after',()=>{
+  const f=carried(), b=brawl(f.root,f.bones)
+  const hand=()=>{f.root.updateMatrixWorld(true);return f.get('hand_l').getWorldPosition(new T.Vector3()).y}
+  const hips=()=>{f.root.updateMatrixWorld(true);return f.get('hip').getWorldPosition(new T.Vector3()).y}
+  f.repose();b.apply(1/60);const standHand=hand(),standHips=hips()
+  b.stance(true)
+  let shown=false
+  for(let i=0;i<40;i++){f.repose();shown=b.apply(1/60)}
+  assert.ok(shown,'the stance is posed with no move playing')
+  assert.ok(hips()<standHips-.06,'weight down, knees bent: hips '+hips().toFixed(2)+' from '+standHips.toFixed(2))
+  assert.ok(hand()>standHand+.3,'hands up: '+hand().toFixed(2)+' from '+standHand.toFixed(2))
+  // A blow comes out of it and goes back into it, no hand whipping across
+  // the frame on the way.
+  b.perform({name:'jab',side:1,contact:.12})
+  let last=ends(f),worst=0
+  for(let i=0;i<60;i++){f.repose();b.apply(1/60);const now=ends(f);worst=Math.max(worst,travel(last,now));last=now}
+  assert.ok(worst<.6,'smooth out of the stance and back: '+worst.toFixed(2)+' m in a frame')
+  assert.ok(hand()>standHand+.3,'back in the stance after the blow')
+  b.stance(false)
+  for(let i=0;i<40;i++){f.repose();shown=b.apply(1/60)}
+  assert.ok(!shown,'out of the fight, the body is the walk\'s again')
+})

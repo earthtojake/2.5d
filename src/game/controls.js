@@ -10,12 +10,14 @@ const shortcuts = {
 }
 const actions = {
   KeyE:'grip', Space:'jump',
-  // The fight, four keys under the right hand: Strike, Evade, Web and
-  // Focus above them. Held, not tapped: the fight reads its own presses,
-  // and a held Strike becomes a launcher.
-  KeyJ:'attack', KeyK:'dodge', KeyL:'web', KeyI:'finisher'
+  // The fight under the right hand, laid out as the open-city games are:
+  // J strikes (held, a launcher), K evades, I is Web Strike (zip in and
+  // kick), L the web shooter (tap to shoot, hold to yank), O parries, and
+  // U, or I and K together, the finisher. Held, not tapped: the fight
+  // reads its own presses.
+  KeyJ:'attack', KeyK:'dodge', KeyL:'web', KeyI:'strike', KeyO:'parry', KeyU:'finisher'
 }
-const fightKeys = ['attack','dodge','web','finisher']
+const fightKeys = ['attack','dodge','web','finisher','strike','parry']
 const directions = new Set([
   'KeyW','KeyA','KeyS','KeyD','KeyC','ShiftLeft','ShiftRight',
   'ArrowLeft','ArrowRight','ArrowUp','ArrowDown'

@@ -18,9 +18,19 @@ const relaySaid = Object.fromEntries(Object.keys(LINES.relay ?? {}).map(id => [p
 export function cue(news, n = Math.random()) {
   const out = (key, how = {}) => LINES[key.split('/')[0]]?.[key.split('/')[1]] ? { key, text: words(key), ...how } : null
   switch (news.type) {
-    case 'scanner': return out('relay/'+news.kind, { radio: true, urgent: true })
+    // A story's own call, in Relay's own recording of it; else the kind's.
+    case 'scanner': {
+      const own = news.text && spoken(news.text)
+      if (own) return { key: own, text: news.text, radio: true, urgent: true }
+      return out('relay/'+news.kind, { radio: true, urgent: true })
+    }
     case 'running': return out('relay/running', { radio: true, urgent: true })
-    case 'relay': { const key = relaySaid[plain(news.text)]; return key ? out(key, { radio: true }) : null }
+    case 'relay': {
+      const key = relaySaid[plain(news.text)]
+      if (key) return out(key, { radio: true })
+      const own = news.text && spoken(news.text)
+      return own ? { key: own, text: news.text, radio: true } : null
+    }
     case 'escaped': return out('relay/escaped', { radio: true })
     case 'arrived': return out(n < .34 ? 'kai/land' : n < .67 ? 'kai/land2' : 'kai/land3')
     case 'wave': return out(two('kai', 'taunt', n))

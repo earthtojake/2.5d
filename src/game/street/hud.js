@@ -139,6 +139,7 @@ const moves = {
   takedown: 'Takedown', zip: 'Web zip', launch: 'Launcher', parry: 'Parry', perfect: 'Perfect dodge', finisher: 'Finisher',
   wrapped: 'Webbed up', interrupt: 'Interrupt', unshield: 'Shield off', disarm: 'Disarmed',
   grounded: 'Grounded', deflect: 'Deflect',
+  nostrike: 'No one in reach', nofocus: 'Focus not full yet', empty: 'Out of web, refilling',
 }
 // A comic word for the blows worth one, never on every light hit.
 const words = {
@@ -259,7 +260,7 @@ export function streetHud(life) {
           const s = project(camera, f.position, top+(ready ? .45 : .2))
           if (s?.inside) {
             const el = mark('t'+f.id, ready ? 'ready' : 'target')
-            el.firstChild.textContent = ready ? 'I / ↑' : ''
+            el.firstChild.textContent = ready ? 'U / Y+B' : ''
             place(el, s)
           }
         }
@@ -312,7 +313,7 @@ export function streetHud(life) {
       // A rescue: get to them, then hold Grip until they are out.
       const r = life.rescue, need = i.kind.rescue.hold
       const left = Math.max(0, Math.ceil(r.left))
-      const what = r.near ? (r.held > 0 ? `Pulling them free · ${Math.round(100*Math.min(1, r.held/need))}%` : 'Hold L (pad Y) to web them free') : 'Get to them'
+      const what = r.near ? (r.held > 0 ? `Pulling them free · ${Math.round(100*Math.min(1, r.held/need))}%` : 'Hold L (pad RB) to web them free') : 'Get to them'
       set('i', 'rescue|'+what+'|'+left, () => {
         title.replaceChildren(Object.assign(document.createElement('b'), { textContent: '!' }), i.kind.scanner)
         goal.classList.remove('bonus')

@@ -57,7 +57,7 @@ export function play(ctx,asset,first){
   const shade=canyon(ctx.towers??ctx.shapes,ctx.canyon)
   const standoff=onSigns(ctx)
   const state={paused:false,paint:true,night:false,summit:false}
-  let frame=0,t=0,twilight=0,origin=0,pulling=null
+  let frame=0,t=0,twilight=0,origin=0,pulling=null,webShot=null,shot=null
 
   function animate(first=false){
     const p=motor.position
@@ -116,6 +116,15 @@ export function play(ctx,asset,first){
     const at=life.victim??r?.incident.spot
     pulling=r?.near&&input.web&&at?{x:at.x,y:(at.y??motor.position.y)+.9,z:at.z}:null
     if(pulling)motor.yaw=Math.atan2(pulling.x-motor.position.x,pulling.z-motor.position.z)
+    // A web shot in a fight is seen: the line snaps from the wrist to the
+    // one it hit and is gone a moment later; a held shot (a yank, a pull)
+    // stays on them a little longer.
+    for(const e of fought?.events??[])if((e.type==='shot'||e.type==='webhold')&&e.foe)
+      webShot={foe:e.foe,until:t+(e.type==='webhold'||e.held?.32:.16)}
+    if(!pulling&&webShot&&t<webShot.until){
+      const f=webShot.foe.position
+      pulling={x:f.x,y:f.y+1.15,z:f.z}
+    }else if(webShot&&t>=webShot.until)webShot=null
     // The arrow and the map lead to the player's waypoint while one is set,
     // else to the nearest street incident until you get there. A waypoint
     // reached is done with: it goes, and says so once.
@@ -132,6 +141,10 @@ export function play(ctx,asset,first){
     steered=!!fought?.lock
     // The body plays each strike, block and dodge the fight starts.
     if(fought)actor.fight?.heard(fought.events)
+    // In a fight on his feet, the hero holds his fighting stance between
+    // blows (player/brawl.js stance); walking, only the guard up top.
+    const onFoot=motor.action.mode==='ground'||motor.action.mode==='land'
+    actor.fight?.stance?.(!!life.fight&&onFoot&&!actor.fight?.downed,Math.min(1,motor.runSpeed/2.5))
     // On the frame a blow lands: a burst where it lands, the view jolted
     // along it, and a heavy one also strikes the ground and holds the
     // picture a moment (research/combat-animation.md §4.8).
@@ -194,6 +207,9 @@ export function play(ctx,asset,first){
   function render(dt,hide=false){
     u.paint.value=+state.paint
     routes.draw(camera,{paused:state.paused,hide})
+    // A director may place the camera for this frame (the ?debug handle:
+    // recording a trailer), after the lens and before the picture.
+    shot?.(camera,motor,actor,t,dt)
     ctx.render(t,dt,motor.position,actor)
     routes.painted(dt,ctx.canvas)
   }
@@ -226,6 +242,6 @@ export function play(ctx,asset,first){
   }
 
   reset()
-  return {lens,street:life,get actor(){return actor},get playing(){return playing},swap,motor,step,render,reset,summit,state,listen,roam:routes,web:fiber.dye,
+  return {lens,street:life,set shot(f){shot=f},get actor(){return actor},get playing(){return playing},swap,motor,step,render,reset,summit,state,listen,roam:routes,web:fiber.dye,
     get t(){return t},get challengeOn(){return false},get finished(){return false}}
 }

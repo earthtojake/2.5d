@@ -1292,11 +1292,12 @@ export const RELAY = {
     'Shake it off. We will catch them next time',
   ],
   // Beaten, but the one they were taking got away while they were busy.
-  free: '{name} got clear while they were busy with you. Small mercies',
+  // No names here: every line Relay says is recorded once, in her voice.
+  free: 'They got clear while that crew was busy with you. Small mercies',
   // Won, and gone before the one saved could catch up to say so.
   missed: [
-    '{name} wanted to thank you in person. I said I would pass it on',
-    '{name} says thank you. You were gone before they got the words out',
+    'The one you saved wanted to thank you in person. I said I would pass it on',
+    'They say thank you. You were gone before they got the words out',
   ],
 }
 

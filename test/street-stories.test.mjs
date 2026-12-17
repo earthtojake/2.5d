@@ -281,7 +281,7 @@ test('lost a kidnapping while she is still held: Relay tracks the van, and it tu
   // Lost after she got away: no trail, a small mercy.
   const h=play('grab',{until:s=>s.victim.state==='flee'})
   const out2=h.story.failed(h.zone,h.t)
-  assert.match(out2[0].text,/Inez Alvarez got clear/)
+  assert.equal(out2[0].text,RELAY.free)
   after(h,STORY.follow+.1)
   assert.ok(!h.news.some(x=>x.type==='follow'))
 })
@@ -785,7 +785,7 @@ test('the one saved says their piece face to face, and a hero long gone hears it
   let t=g.t
   for(let i=0;i<40*60;i++){t+=beat;g.hero.z+=15*beat;news.push(...g.story.tick(t,beat,g.hero,null))}
   assert.ok(!news.some(x=>x.type==='say'&&x.voice==='victim'),'no lines from far off')
-  const passed=news.find(x=>x.type==='relay'&&x.text.includes('Mr. Lewis'))
+  const passed=news.find(x=>x.type==='relay'&&RELAY.missed.includes(x.text))
   assert.ok(passed,'Relay passes it on: '+news.map(x=>x.text).join(' | '))
   assert.ok(news.some(x=>x.type==='follow'),'and the lead still comes in')
   assert.ok(!news.some(x=>x.type==='relay'&&RELAY.safe.includes(x.text)),'no sign-off over it')

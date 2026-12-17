@@ -775,3 +775,36 @@ test('no steady beat on Strike lands most blows as criticals',()=>{
     assert.ok(crits/hits<.5,'every '+every+' frames: '+(crits/hits*100).toFixed(0)+'%')
   }
 })
+
+test('Web Strike zips in and kicks; with nobody in reach it says so',()=>{
+  const fight=createFight({seed:3})
+  fight.start([['scrapper',1]],{x:0,y:0,z:0})
+  for(const f of fight.foes)f.position.z+=8
+  const {log}=play(fight,90,on('strike',()=>true))
+  assert.ok(log.some(e=>e.type==='zip'),'a press of Web Strike zips to the enemy')
+  const empty=createFight({seed:3})
+  empty.start([['scrapper',1]],{x:0,y:0,z:0})
+  for(const f of empty.foes)f.position.x+=400
+  const far=play(empty,20,on('strike',()=>true))
+  assert.ok(far.log.some(e=>e.type==='nostrike'),'out of reach, the press is answered')
+})
+
+test('Web Strike and Evade together are the finisher, once Focus is full',()=>{
+  const fight=createFight({seed:3})
+  fight.start([['scrapper',2]],{x:0,y:0,z:0})
+  fight.hero.focus=99
+  let i0=-1
+  const {log}=play(fight,120,(i,fight,body)=>{
+    const near=fight.foes.find(f=>f.live&&dist(f,body)<2.5)
+    if(i0<0&&near)i0=i
+    return i0>=0&&i<i0+3?{strike:true,dodge:true}:{}
+  })
+  assert.ok(log.some(e=>e.type==='finisher'||e.type==='takedown'),'the chord finishes: '+[...new Set(kinds(log))].join(' '))
+})
+
+test('Parry has a button of its own',()=>{
+  const fight=createFight({seed:3})
+  fight.start([['scrapper',1]],{x:0,y:0,z:0})
+  const {log}=play(fight,600,on('parry',f=>windingUp(f,PARRY.window*.8)))
+  assert.ok(log.some(e=>e.type==='parry'||e.type==='whiff'),'a press parries')
+})

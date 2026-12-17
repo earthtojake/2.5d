@@ -114,7 +114,7 @@ export function createStreetLife(ctx, { seed = 7 } = {}) {
         news.push({ type: 'arrived', kind: e.incident.kind?.id })
         news.push(...story.arrive(e.incident, fight, p, t))
         // The first fights of a visit say how to fight.
-        if (fights++ < 2) news.push({ type: 'tip', text: 'Strike J / X · Evade K / B · Web L / Y · Focus I / ↑' })
+        if (fights++ < 2) news.push({ type: 'tip', text: 'Strike J / X · Evade K / B · Web Strike I / Y · Web shooter L / RB · Finisher U / Y+B' })
       }
       if (e.type === 'escaped') news.push({ type: 'escaped', text: 'They got away' })
     }
@@ -218,6 +218,7 @@ export function createStreetLife(ctx, { seed = 7 } = {}) {
     const x = input.x || 0, y = input.y || 0
     return {
       attack: input.attack, dodge: input.dodge, web: input.web, finisher: input.finisher,
+      strike: input.strike, parry: input.parry,
       x: -fz*x+fx*y, z: fx*x+fz*y,
     }
   }
