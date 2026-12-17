@@ -10,10 +10,10 @@ export const clips = {
   cloth1: 0.5, cloth2: 0.5, cloth3: 0.5, cloth4: 0.5,
   scuff1: 0.65, scuff2: 0.65, scuff3: 0.65,
   flick: 0.31, pencil: 0.66,
-  // The fight: hits in four takes, the heavy blow, parry, Spider-Sense and
+  // The fight: hits in four takes, the heavy blow, parry and
   // its tick, dodges, webs, falls, the finisher, grunts, guns, the scanner.
   punch1: 0.6, punch2: 0.6, punch3: 0.6, punch4: 0.62, heavy: 0.72, parry: 0.5,
-  sense1: 0.45, sense2: 0.45, sense3: 0.45, sense4: 0.45, tick: 0.14,
+  tick: 0.14,
   whiff: 0.25, dodge: 0.4, perfect: 0.6, wrap: 0.55, fall: 0.62, finisher: 0.78,
   grunt1: 0.32, grunt2: 0.32, grunt3: 0.32, grunt4: 0.32, shot: 0.26, scanner: 1, scratch: 0.38,
 }

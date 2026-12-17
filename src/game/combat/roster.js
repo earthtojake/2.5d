@@ -1,5 +1,5 @@
 // The street factions' fighters, as data. Each fills one role from
-// Spider-Man 2's roster with an original design (research/combat-sm2-deep.md
+// a modern open-city brawler's roster with an original design (research/combat-sm2-deep.md
 // §10). Health is in light hits. Every attack names its telegraph tier
 // (1 dodge or parry, 2 parry only, 3 dodge only), its windup in seconds,
 // its reach in metres and its damage to the hero.

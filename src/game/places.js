@@ -66,6 +66,18 @@ export function settle(blocks, home, places = PLACES) {
 // `knock`: within this many metres, Enter (or a tap on the sign) goes in.
 export const DOOR = { reach: 3.5, hold: .25, see: 320, knock: 7 }
 
+// When a place's sign shows over its door in the street. Everywhere else
+// the places are on the map (M) only: a sign shows within `near` metres of
+// the door, or, out to `facing` metres, when the door is near the middle
+// of the view (the hero is looking at the building). `v` is the door's
+// point projected to the screen, x and y in -1..1, z under 1 in front.
+export const SIGN = { near: 25, facing: 90, aim: [.25, .55], fade: 6 }
+export function signShows(d, v) {
+  if (!(v.z < 1) || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return false
+  if (d < SIGN.near) return true
+  return d < SIGN.facing && Math.abs(v.x) < SIGN.aim[0] && Math.abs(v.y) < SIGN.aim[1]
+}
+
 export function doorway(places, hero, action, input, viewYaw, held, dt, knock = false) {
   if (!(action.mode === 'ground' || action.mode === 'land')) return { place: null, held: 0 }
   let near = null, nd = Infinity

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { DODGE, PARRY, STRING, FOCUS, TIER, WEB, COMBO } from '../combat/tuning.js'
+import { STRING, FOCUS, WEB, COMBO } from '../combat/tuning.js'
 
 // What a fight and the street need on screen, in one design language
 // (research/climb-missions-hud.md §C, research/visual-reference.md):
@@ -9,8 +9,7 @@ import { DODGE, PARRY, STRING, FOCUS, TIER, WEB, COMBO } from '../combat/tuning.
 //   mid-right    the combo count, with the last move's name over it
 //   upper-centre one message at a time, and the end card of a street clear
 //   bottom       the caption of a call
-//   in the world a warning over each enemy about to strike, a mark over the
-//                one a Strike or Focus would go to, a comic word on big hits
+//   in the world a mark over the one a Strike or Focus would go to, a comic word on big hits
 //
 // Two faces only (Barlow 500 and Barlow Condensed 800 italic, both loaded
 // by the controls), one plate with one cut corner, one set of colours.
@@ -118,13 +117,6 @@ const style = `
 .ink-street .marks{position:absolute;inset:0}
 .ink-street .mark{position:absolute;left:0;top:0;width:0;height:0;will-change:transform}
 .ink-street .mark i{position:absolute;left:-13px;top:-13px;width:26px;height:26px}
-.ink-street .warn i{border:2.5px solid var(--paper);transform:rotate(45deg);box-shadow:0 0 10px var(--paper)}
-.ink-street .warn.parry i{border-color:var(--sun);box-shadow:0 0 12px var(--sun)}
-.ink-street .warn.dodge i{border-color:var(--guide);box-shadow:0 0 12px var(--guide)}
-.ink-street .warn.now i{transform:rotate(45deg) scale(1.3);background:#ffffff38}
-.ink-street .warn i::after{content:'!';position:absolute;inset:0;transform:rotate(-45deg);
-  font:var(--display);font-size:17px;line-height:21px;text-align:center;color:inherit}
-.ink-street .warn.edge i{border-radius:50%}
 .ink-street .target i{left:-7px;top:-12px;width:14px;height:10px;background:var(--paper);
   clip-path:polygon(0 0,100% 0,50% 100%)}
 .ink-street .ready i{left:-15px;top:-30px;width:30px;height:20px;border:2px solid var(--sun);
@@ -258,14 +250,9 @@ export function streetHud(life) {
       for (const f of fight.foes) {
         if (!f.live) continue
         const top = 2.25*(f.name === 'colossus' ? 1.3 : 1)
-        if (f.state === 'windup' && f.attack) {
-          const tier = f.attack.tier === TIER.parry ? 'parry' : f.attack.tier === TIER.dodge ? 'dodge' : ''
-          const window = (tier === 'parry' ? PARRY.window : DODGE.perfect)*(fight.scale?.window ?? 1)
-          const s = project(camera, f.position, top+.25) ?? { x: innerWidth/2, y: innerHeight-40, inside: false }
-          const el = mark('w'+f.id, `warn ${tier} ${f.timer <= window ? 'now' : ''} ${s.inside ? '' : 'edge'}`)
-          place(el, s, !s.inside)
-          continue
-        }
+        // No warning sign over a foe winding up: the wind-up itself is the
+        // tell, read from the body, as the fight draws it (react.js windup).
+        if (f.state === 'windup' && f.attack) continue
         if (f === target) {
           const special = h.combo >= (h.spent ?? 0)+COMBO.special
           const ready = special || h.focus >= FOCUS.finisher

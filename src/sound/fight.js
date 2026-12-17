@@ -3,7 +3,7 @@
 // happened; the cue sheet plays each one once. Variation comes from the
 // sequence number, never from Math.random, so a replay sounds the same.
 // Levels follow research/sound.md: light hits stay modest, parries and the
-// Spider-Sense sit clear of the mix, the finisher gets the low end.
+// parry tick sit clear of the mix, the finisher gets the low end.
 
 // Where a sound sits left-right, from the hero's yaw and the source.
 function sideOf(e, hero) {
@@ -29,7 +29,6 @@ export const FIGHT_CUES = {
   glance: (e, s) => [['parry', 0, .18, 1.3+.05*Math.sin(s)]],
   miss: (e, s) => [['whiff', 0, .2, wobble(s)]],
   swing: (e, s) => [['whiff', 0, .14, .9*wobble(s)]],
-  telegraph: (e, s) => [[takes('sense', 4, s), 0, .34, 1]],
   window: () => [['tick', 0, .45, 1]],
   dodge: (e, s) => [['dodge', 0, .34, wobble(s)]],
   perfect: () => [['perfect', 0, .5, 1], ['dodge', 0, .28, .9]],

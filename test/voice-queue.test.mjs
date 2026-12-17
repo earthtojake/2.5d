@@ -4,13 +4,16 @@ import { createVoices, VOICE, AIR, carry } from '../src/sound/voice.js'
 
 // A small stand-in for the audio graph, the browser's speech and the clock:
 // recordings end when the test says so, and time moves when it is told to.
-function rig({ speechEnds = true } = {}) {
+function rig({ speechEnds = true, frozen = false } = {}) {
   let now = 0
   const tasks = [], sources = [], said = [], log = []
   const param = v => ({ value: v, setTargetAtTime(x) { this.value = x } })
   const node = () => ({ connect: n => n, context: ctx, gain: param(1), frequency: param(0), pan: param(0), type: '' })
+  // The audio clock keeps time with the test's, unless it is frozen (a
+  // stalled device) or suspended (the game paused).
   const ctx = {
-    currentTime: 0,
+    state: 'running',
+    get currentTime() { return frozen ? 0 : now },
     decodeAudioData: async () => ({ duration: 30 }),
     createBufferSource() {
       const s = { ...node(), started: false, ended: false,
@@ -48,7 +51,7 @@ function rig({ speechEnds = true } = {}) {
     await settle()
   }
   const live = () => sources.filter(s => s.started && !s.ended)
-  return { voices, sources, said, log, wait, live, speech, end: async s => { s.stop(); await settle() } }
+  return { voices, sources, said, log, wait, live, speech, ctx, end: async s => { s.stop(); await settle() } }
 }
 
 test('one line at a time: the next starts only once the last is over', async () => {
@@ -92,22 +95,19 @@ test('a story line waits as long as it takes; a passing shout is dropped, captio
   assert.equal(r.sources.length, 2)
 })
 
-test('urgent Relay cuts in over a shout, never over a story line', async () => {
+test('urgent Relay never cuts a line in progress; it goes first in the queue', async () => {
   const r = rig()
   r.voices.play('thug/fight')
+  r.voices.play('kai/onit')
   await r.wait(.01)
   r.voices.play('relay/mugging', { radio: true, urgent: true })
   await r.wait(.5)
-  assert.ok(r.sources[0].ended, 'the shout was cut')
-  assert.equal(r.live().length, 1)
-
-  const s = rig()
-  s.voices.play('girl/s-1', { keep: true })
-  await s.wait(.01)
-  s.voices.play('relay/mugging', { radio: true, urgent: true })
-  await s.wait(.5)
-  assert.ok(!s.sources[0].ended, 'the story line goes on')
-  assert.equal(s.sources.length, 1)
+  assert.ok(!r.sources[0].ended, 'the shout goes on')
+  assert.equal(r.sources.length, 1)
+  await r.end(r.sources[0])
+  await r.wait(.5)
+  assert.equal(r.sources.length, 2)
+  assert.deepEqual(r.log.slice(0, 1), ['open'], 'Relay went ahead of Kai')
 })
 
 test('a conversation keeps its order whoever speaks', async () => {
@@ -233,15 +233,23 @@ test('the browser has one voice: read lines take turns across the lanes', async 
 })
 
 test('a recording whose end never comes still gives way', async () => {
-  const r = rig()
+  const r = rig({ frozen: true })
   r.voices.play('relay/hello', { radio: true })
   r.voices.play('relay/copy', { radio: true, keep: true })
   await r.wait(1)
   assert.equal(r.sources.length, 1)
-  // The audio stalls: the first never says it ended.
-  await r.wait(32)
-  assert.equal(r.sources.length, 2, 'the next line began after the first one\'s length')
+  // The audio stalls: the clock stands still and the first never ends.
+  await r.wait(VOICE.stall+1)
+  assert.equal(r.sources.length, 2, 'the next line began once the clock had stood still a while')
   assert.ok(r.log.includes('close'), 'the walkie let go')
+})
+
+test('a paused game holds the audio clock and the line is not cut', async () => {
+  const r = rig({ frozen: true })
+  r.ctx.state = 'suspended'
+  r.voices.play('relay/hello', { radio: true })
+  await r.wait(20)
+  assert.ok(!r.sources[0].ended, 'a held clock is not a stall')
 })
 
 test('a slow voice still talking is not cut for running long', async () => {

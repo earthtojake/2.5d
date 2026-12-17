@@ -4,7 +4,7 @@ import { seed } from '../game/street/voices.js'
 // game's own mix. Files are fetched the first time a line is needed and
 // kept. Relay's lines come over the walkie-talkie (walkie.js); everyone
 // else is heard plainly, a little lower. One voice at a time: a new line
-// waits for the one before, unless it is urgent.
+// waits for the one before, urgent or not; urgent only goes first.
 
 let files = {}
 try {
@@ -48,17 +48,18 @@ export function pick(voice, base, n = Math.random()) {
 }
 
 // Who comes first when two want to speak: Relay over the radio, then Kai,
-// then everyone on the street. Rank decides only who an urgent line may cut
-// in over; otherwise lines are said in the order they came, so a
+// then everyone on the street. Rank decides only which waiting lines an
+// urgent one goes ahead of; otherwise lines are said in the order they came, so a
 // conversation keeps its order.
 const rank = key => key.startsWith('relay/') ? 2 : key.startsWith('kai/') ? 1 : 0
 // `queue`: most lines waiting in a lane; `stale`: seconds a passing line (a
 // bark, a whoop) may wait before it is dropped; a line of a story (`keep`)
-// waits its turn. `gap`: the breath between two lines. `speech`: seconds
+// waits its turn. `gap`: the breath between two lines. `stall`: seconds the
+// audio clock may stand still under a playing line before it gives way. `speech`: seconds
 // allowed per letter of a line read by the browser once it has begun,
 // should it never say it has finished: never cut while the browser still
 // says it is talking, up to `most` a letter.
-export const VOICE = { queue: 8, stale: 6, gap: .15, speech: .12, most: .3, late: 4 }
+export const VOICE = { queue: 8, stale: 6, gap: .15, speech: .12, most: .3, late: 4, stall: 3 }
 
 // How a voice carries in the street. A voice falls away with distance
 // (inverse distance past `ref` metres, in three dimensions, so a crew
@@ -112,7 +113,7 @@ export function carry(at, ear, kind = 'talk', yaw = ear.yaw ?? 0) {
 // browser has one voice for the page, so read lines take turns across
 // both lanes. `how`:
 //   radio   over the walkie-talkie (Relay)
-//   urgent  may cut in over a lesser line still talking (not a story's)
+//   urgent  goes ahead of the lesser lines waiting (never cuts one talking)
 //   keep    a story's line: never dropped for waiting, never cut
 //   rank    who is speaking, for read lines (recordings say by their key)
 //   at      where the speaker stands, {x,y,z} or a function giving it: on
@@ -235,7 +236,20 @@ export function createVoices({ audio, walkie, talking = () => {}, speech = null,
       src.onended = finish
       // The audio can stall under a line (a phone call, a headset changed):
       // its end never comes, and every line after it would wait for ever.
-      later(() => { if (!over) line.stop() }, buffer.duration+lead+1)
+      // Watched on the audio's own clock, so a paused game or a hidden tab
+      // (the clock held still on purpose) never cuts a line short: a line
+      // gives way only once its end has passed unannounced, or when the
+      // clock has stood still for a few seconds while said to be running.
+      const ends = a.ctx.currentTime+lead+buffer.duration
+      const watch = (still, seen) => later(() => {
+        if (over) return
+        const now = a.ctx.currentTime
+        if (now >= ends+.5) return line.stop()
+        const stuck = a.ctx.state !== 'suspended' && now <= seen
+        if (stuck && still >= VOICE.stall/.5) return line.stop()
+        watch(stuck ? still+1 : 0, now)
+      }, .5)
+      watch(0, a.ctx.currentTime)
     }
 
     // Words with no recording, read by the browser's own voice: over the
@@ -282,13 +296,9 @@ export function createVoices({ audio, walkie, talking = () => {}, speech = null,
 
     function add(entry) {
       if (!busy && !held && !queue.length && !(entry.text && reading && reading !== self)) { start(entry); return true }
-      const p = playing?.entry
-      if (entry.how.urgent && p && !p.how.keep && p.rank < entry.rank) {
-        queue.unshift(entry)
-        playing.stop()
-        return true
-      }
-      // Urgent: ahead of the lesser lines waiting. Otherwise last in line.
+      // Nothing is cut to make room, however urgent: a line begun is heard
+      // to its end. Urgent goes ahead of the lesser lines waiting; anything
+      // else is last in line.
       const at = entry.how.urgent ? queue.findIndex(q => q.rank < entry.rank) : -1
       if (at < 0) queue.push(entry); else queue.splice(at, 0, entry)
       // Too many waiting: the oldest passing line goes, never a story's.

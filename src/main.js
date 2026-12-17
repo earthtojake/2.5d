@@ -127,6 +127,8 @@ function realtime(ctx,game,wardrobe){
   let doorHeld=0,doorRest=0,lastInput=null
   const inside=createInterior({renderer:ctx.renderer,read:dt=>({input:ui.read(),look:ui.look(dt)}),
     tune:()=>sound.on?sound.radio.next():null,
+    // Kai walks in himself: his body and the light it is drawn with.
+    hero:()=>({actor:game.actor,u:ctx.u}),device:()=>ui.device,low:ctx.low,
     onLeave:()=>{sound.mood(null);doorRest=1.5;doorHeld=0;document.body.classList.remove('indoors');prev=performance.now();refresh=true}})
   // A handle for checking places by hand: ?debug in the address.
   if(__CAPTURE__||params.has("debug"))globalThis.places={placed,inside,game,sound,get voices(){return voices}}
@@ -134,10 +136,10 @@ function realtime(ctx,game,wardrobe){
   const relay=createRelay()
   // Relay's calls come in over a walkie-talkie: squelch, hiss and a roger beep.
   const walkie=createWalkie(()=>sound.voice)
-  relay.radio=walkie
   // The recorded voices (art/voice): Relay over the walkie-talkie, Kai,
-  // the crews and the people saved. Browser speech only where none fits.
-  const voices=createVoices({audio:()=>sound.voice,walkie,speech:relay.reader,talking:on=>{sound.talking=on}})
+  // the crews and the people saved. Only these: a line with no recording
+  // is a caption, never the browser's own voice.
+  const voices=createVoices({audio:()=>sound.voice,walkie,talking:on=>{sound.talking=on}})
   let swungFrom=null,joyAt=20
   const voiced=()=>relay.on&&sound.on
   voices.warm(['relay/hello','relay/copy','kai/land','kai/onit'])
@@ -256,8 +258,7 @@ function realtime(ctx,game,wardrobe){
         const at=news.type==='say'&&news.x!=null?{x:news.x,y:news.y,z:news.z}:null
         const how={...line,keep,shown,radio:fromRelay,urgent:!!line?.urgent||news.type==='scanner',at,loud:news.slot?'shout':'talk'}
         // After a win the story ends on Relay's own word, so the stock praise waits it out.
-        if(!(news.type==='cleared'&&game.street.scene?.story))spoken=(line&&voices.play(line.key,how))||voices.say(words,{...how,rank:fromRelay?2:0,
-          speak:news.type==='say'?relay.voiceOf(news.name,news.voice,news.femme):null})
+        if(!(news.type==='cleared'&&game.street.scene?.story))spoken=(line&&voices.play(line.key,how))||voices.say(words,{...how,rank:fromRelay?2:0})
       }
       if(!spoken)shown?.()
       if(news.type==='failed'&&/down/i.test(news.text)&&voiced())setTimeout(()=>voices.play('kai/down'),2600)

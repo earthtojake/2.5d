@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {PLACES,settle,doorway} from '../src/game/places.js'
+import {PLACES,settle,doorway,signShows,SIGN} from '../src/game/places.js'
 import {INSIDE} from '../src/game/interior.js'
 
 test('five to ten places, each with a proper name, a room and people inside',()=>{
@@ -51,4 +51,15 @@ test('close to a door, Enter goes in from any side, standing still',()=>{
   // Too far, or in the air, it does not.
   assert.equal(doorway([place],{x:9,z:0},ground,{x:0,y:0},0,0,1/60,true).place,null)
   assert.equal(doorway([place],{x:1,z:0},{mode:'air'},{x:0,y:0},0,0,1/60,true).place,null)
+})
+
+test('a place sign shows close by or when looked at, never from across the city',()=>{
+  const mid={x:0,y:0,z:.9}, side={x:.7,y:0,z:.9}, behind={x:0,y:0,z:1.2}
+  assert.ok(signShows(10,side),'close by, anywhere in view')
+  assert.ok(signShows(SIGN.near-1,side))
+  assert.ok(!signShows(SIGN.near+5,side),'off to the side, past the near ring: map only')
+  assert.ok(signShows(60,mid),'looked at from down the block')
+  assert.ok(!signShows(SIGN.facing+10,mid),'looked at from too far')
+  assert.ok(!signShows(200,mid)&&!signShows(300,side),'swinging past from a block away shows nothing')
+  assert.ok(!signShows(5,behind),'behind the camera')
 })
