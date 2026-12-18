@@ -5,7 +5,7 @@ import {landmarks} from './landmarks/index.js'
 import {dressers} from './dress/index.js'
 import {grounds} from './ground/index.js'
 import {heightAt} from './scale.js'
-import {centroid} from './polygon.js'
+import {centroid,within} from './polygon.js'
 import {parkEdge} from './park/shapes.js'
 import {OPEN,PAVEMENT,keepsWidth,widthOf} from './dress/streets.js'
 import {random} from './style.js'
@@ -30,8 +30,11 @@ export function suppressor(list = landmarks) {
 export function parkFilter(list = grounds) {
   const tests = list.filter(g => typeof g.contains === 'function').map(g => g.contains)
   if (!tests.length) return null
+  // Asked at a point inside the park: a long riverside park's centroid can
+  // lie on the water, and the park was then drawn twice, its lawn level with
+  // the ground's own, flickering between the two.
   return rings => {
-    const [x,z] = centroid(rings[0])
+    const [x,z] = within(rings)
     return tests.some(t => t(x,z))
   }
 }
