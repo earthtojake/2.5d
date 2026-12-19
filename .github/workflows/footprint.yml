@@ -1,0 +1,28 @@
+# What Safari charges a page of the game, by category (tools/footprint/safari.py):
+# on an iPhone in the iOS Simulator and in Safari on the Mac.
+name: Measure the page's footprint in Safari
+on:
+  workflow_dispatch:
+  push:
+    branches: [apple-footprint]
+permissions:
+  contents: read
+jobs:
+  footprint:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [simulator, mac]
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow Safari to be driven
+        run: sudo safaridriver --enable
+      - name: Measure
+        run: python3 tools/footprint/safari.py --target ${{ matrix.target }} --arms 0 --at 10,20,30,60,90,120,150 --maps 0,30,150 --out out/footprint
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: footprint-${{ matrix.target }}
+          path: out/footprint
