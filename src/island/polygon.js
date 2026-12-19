@@ -56,6 +56,32 @@ export function inside(rings,x,z) {
   return hit
 }
 
+// A point inside an outline with its holes: the centroid when it is in,
+// else the middle of the widest run across the shape along a few lines of
+// constant z. A long or bent shape (a riverside park, a crescent) can have
+// its centroid out on the water.
+export function within(rings) {
+  const [cx,cz] = centroid(rings[0])
+  if (inside(rings,cx,cz)) return [cx,cz]
+  let z0 = Infinity, z1 = -Infinity
+  for (let i = 1; i < rings[0].length; i += 2) { z0 = Math.min(z0,rings[0][i]); z1 = Math.max(z1,rings[0][i]) }
+  let best = null, wide = 0
+  const xs = []
+  for (const f of [.5,.25,.75,.125,.375,.625,.875]) {
+    const z = z0+(z1-z0)*f
+    xs.length = 0
+    for (const ring of rings) {
+      for (let i = 0, n = ring.length, j = n-2; i < n; j = i, i += 2) {
+        const zi = ring[i+1], zj = ring[j+1]
+        if ((zi > z) !== (zj > z)) xs.push(ring[i]+(ring[j]-ring[i])*(z-zi)/(zj-zi))
+      }
+    }
+    xs.sort((a,b) => a-b)
+    for (let k = 0; k+1 < xs.length; k += 2) if (xs[k+1]-xs[k] > wide) { wide = xs[k+1]-xs[k]; best = [(xs[k]+xs[k+1])/2,z] }
+  }
+  return best ?? [cx,cz]
+}
+
 function segmentDistance(px,pz,ax,az,bx,bz) {
   const dx = bx-ax, dz = bz-az, len = dx*dx+dz*dz
   let t = len ? ((px-ax)*dx+(pz-az)*dz)/len : 0
